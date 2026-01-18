@@ -12,6 +12,10 @@ export type {
   Pet,
   PetConfig,
   OperationResult,
+  TravelEntry,
+  PetMeta,
+  ExtendedData,
+  ServerIdentity,
 } from "./types.js";
 
 export {
@@ -20,6 +24,7 @@ export {
   PetMood,
   LifeStage,
   DEFAULT_PET_CONFIG,
+  ENGINE_VERSION,
 } from "./types.js";
 
 // Export pet functions
@@ -43,4 +48,19 @@ export {
   clonePet,
   serializePetCollection,
   deserializePetCollection,
+  normalizePet,
 } from "./serialization.js";
+
+// Export sync utilities
+export {
+  registerVersionTranslator,
+  getVersionTranslator,
+  createServerIdentity,
+  recordPetArrival,
+  recordPetDeparture,
+  mergePets,
+  generatePetSignature,
+  verifyPetSignature,
+  exportPet,
+  importPet,
+} from "./sync.js";

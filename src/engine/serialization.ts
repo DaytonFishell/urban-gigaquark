@@ -3,7 +3,14 @@
  * Provides JSON-safe conversion and validation.
  */
 
-import type { Pet, OperationResult } from "./types.js";
+import type {
+  Pet,
+  OperationResult,
+  TravelEntry,
+  ExtendedData,
+  PetMeta,
+} from "./types.js";
+import { ENGINE_VERSION } from "./types.js";
 import { PetSpecies, PetLocation, PetMood, LifeStage } from "./types.js";
 
 /**
@@ -14,6 +21,45 @@ function isValidEnum<T extends Record<string, string>>(
   enumObj: T
 ): value is T[keyof T] {
   return Object.values(enumObj).includes(value as string);
+}
+
+/**
+ * Validates that an object has the structure of a Pet.
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
+function isTravelEntry(value: unknown): value is TravelEntry {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  if (typeof value.serverId !== "string" || typeof value.arrivalTimestamp !== "string") {
+    return false;
+  }
+
+  if (value.serverName !== undefined && typeof value.serverName !== "string") {
+    return false;
+  }
+
+  if (value.departureTimestamp !== undefined && typeof value.departureTimestamp !== "string") {
+    return false;
+  }
+
+  return typeof value.engineVersion === "string";
+}
+
+function isPetMeta(value: unknown): value is PetMeta {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return typeof value.revision === "number" && typeof value.lastSourceId === "string";
 }
 
 /**
@@ -71,7 +117,64 @@ function validatePetStructure(obj: unknown): obj is Pet {
     return false;
   }
 
+  if (pet.achievements !== undefined && !isStringArray(pet.achievements)) {
+    return false;
+  }
+
+  if (pet.travelHistory !== undefined) {
+    if (!Array.isArray(pet.travelHistory)) {
+      return false;
+    }
+
+    for (const entry of pet.travelHistory) {
+      if (!isTravelEntry(entry)) {
+        return false;
+      }
+    }
+  }
+
+  if (pet.meta !== undefined && !isPetMeta(pet.meta)) {
+    return false;
+  }
+
+  if (pet.engineVersion !== undefined && typeof pet.engineVersion !== "string") {
+    return false;
+  }
+
+  if (pet.extended !== undefined && !isRecord(pet.extended)) {
+    return false;
+  }
+
+  if (pet.signature !== undefined && typeof pet.signature !== "string") {
+    return false;
+  }
+
+  if (pet.tampered !== undefined && typeof pet.tampered !== "boolean") {
+    return false;
+  }
+
   return true;
+}
+
+/**
+ * Normalizes a pet object by applying defaults for extended fields.
+ */
+export function normalizePet(
+  pet: Pet,
+  engineVersion: string = ENGINE_VERSION
+): Pet {
+  return {
+    ...pet,
+    achievements: Array.isArray(pet.achievements) ? [...pet.achievements] : [],
+    travelHistory: Array.isArray(pet.travelHistory) ? [...pet.travelHistory] : [],
+    meta: isPetMeta(pet.meta)
+      ? { revision: pet.meta.revision, lastSourceId: pet.meta.lastSourceId }
+      : { revision: 0, lastSourceId: "unknown" },
+    engineVersion: pet.engineVersion ?? engineVersion,
+    extended: isRecord(pet.extended) ? { ...(pet.extended as ExtendedData) } : {},
+    signature: pet.signature,
+    tampered: pet.tampered ?? false,
+  };
 }
 
 /**
@@ -103,7 +206,7 @@ export function deserializePet(json: string): OperationResult<Pet> {
 
     return {
       success: true,
-      data: parsed as Pet,
+      data: normalizePet(parsed as Pet),
     };
   } catch (err) {
     return {
@@ -147,7 +250,7 @@ export function decodePet(encoded: string): OperationResult<Pet> {
  * @returns A new Pet object with the same values
  */
 export function clonePet(pet: Pet): Pet {
-  return {
+  return normalizePet({
     id: pet.id,
     name: pet.name,
     species: pet.species,
@@ -168,7 +271,14 @@ export function clonePet(pet: Pet): Pet {
     timesFed: pet.timesFed,
     timesCleaned: pet.timesCleaned,
     timesPlayed: pet.timesPlayed,
-  };
+    achievements: pet.achievements,
+    travelHistory: pet.travelHistory,
+    meta: pet.meta,
+    engineVersion: pet.engineVersion,
+    extended: pet.extended,
+    signature: pet.signature,
+    tampered: pet.tampered,
+  });
 }
 
 /**
@@ -208,7 +318,7 @@ export function deserializePetCollection(json: string): OperationResult<Pet[]> {
 
     return {
       success: true,
-      data: parsed as Pet[],
+      data: parsed.map((pet) => normalizePet(pet as Pet)),
     };
   } catch (err) {
     return {
