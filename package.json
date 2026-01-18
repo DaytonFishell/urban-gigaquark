@@ -9,8 +9,8 @@
     "build": "tsc",
     "watch": "tsc --watch",
     "clean": "rm -rf dist",
-    "simulate": "npm run build && node dist/tools/simulate.js",
-    "verify": "npm run build && node dist/tools/verify.js"
+    "simulate": "pnpm run build && node dist/tools/simulate.js",
+    "verify": "pnpm run build && node dist/tools/verify.js"
   },
   "keywords": [
     "pet",
