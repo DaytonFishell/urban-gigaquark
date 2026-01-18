@@ -2,7 +2,7 @@
  * Synchronization utilities for cross-server pet syncing.
  */
 
-import crypto from "node:crypto";
+const crypto = (globalThis as any).crypto;
 
 import type {
   Pet,
