@@ -18,6 +18,14 @@ export type {
   ServerIdentity,
 } from "./types.js";
 
+export type {
+  TranslationContext,
+  VersionTranslator,
+  ImportOptions,
+  ExportOptions,
+  ImportResult,
+} from "./sync.js";
+
 export {
   PetLocation,
   PetSpecies,
