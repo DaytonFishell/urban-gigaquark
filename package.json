@@ -1,0 +1,21 @@
+{
+  "name": "urban-gigaquark",
+  "version": "1.0.0",
+  "description": "Offline-first virtual pet system",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test --experimental-test-coverage dist/*.test.js",
+    "example": "npm run build && node dist/example.js",
+    "clean": "rm -rf dist"
+  },
+  "keywords": ["virtual-pet", "offline-first", "typescript"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.0"
+  }
+}
