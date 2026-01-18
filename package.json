@@ -1,0 +1,21 @@
+{
+  "name": "urban-gigaquark",
+  "version": "1.0.0",
+  "description": "A platform-agnostic virtual pet engine with offline-first sync capabilities",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "clean": "rm -rf dist",
+    "simulate": "npm run build && node dist/tools/simulate.js"
+  },
+  "keywords": ["pet", "tamagotchi", "virtual-pet", "engine", "offline-first"],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^25.0.9",
+    "typescript": "^5.9.3"
+  }
+}
