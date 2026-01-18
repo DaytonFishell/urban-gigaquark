@@ -9,7 +9,8 @@
     "build": "tsc",
     "watch": "tsc --watch",
     "clean": "rm -rf dist",
-    "simulate": "npm run build && node dist/tools/simulate.js"
+    "simulate": "npm run build && node dist/tools/simulate.js",
+    "verify": "npm run build && node dist/tools/verify.js"
   },
   "keywords": ["pet", "tamagotchi", "virtual-pet", "engine", "offline-first"],
   "author": "",
