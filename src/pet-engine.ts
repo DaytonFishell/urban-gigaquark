@@ -55,7 +55,7 @@ function clamp(value: number, min: number, max: number): number {
 export function createPet(name: string, id?: string): Pet {
   const now = Date.now();
   return {
-    id: id || Math.random().toString(36).substr(2, 9),
+    id: id || Math.random().toString(36).substring(2, 11),
     name,
     hunger: 30,
     cleanliness: 80,

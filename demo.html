@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Pet Demo - Browser Example</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-top: 0;
+        }
+        .pet-stats {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 15px 0;
+        }
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+        }
+        .stat-bar {
+            width: 200px;
+            height: 20px;
+            background: #ddd;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .stat-fill {
+            height: 100%;
+            transition: width 0.3s;
+        }
+        .hunger-fill { background: #ff6b6b; }
+        .clean-fill { background: #4ecdc4; }
+        .happy-fill { background: #ffe66d; }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:active {
+            background: #3d8b40;
+        }
+        .info {
+            margin-top: 20px;
+            padding: 10px;
+            background: #e3f2fd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🐾 Virtual Pet Demo</h1>
+        <p>This demonstrates the offline-first virtual pet engine in a browser environment.</p>
+        
+        <div class="pet-stats">
+            <h3 id="petName">Loading...</h3>
+            <div class="stat">
+                <span>Hunger:</span>
+                <div class="stat-bar">
+                    <div class="stat-fill hunger-fill" id="hungerBar"></div>
+                </div>
+                <span id="hungerValue">-</span>
+            </div>
+            <div class="stat">
+                <span>Cleanliness:</span>
+                <div class="stat-bar">
+                    <div class="stat-fill clean-fill" id="cleanBar"></div>
+                </div>
+                <span id="cleanValue">-</span>
+            </div>
+            <div class="stat">
+                <span>Happiness:</span>
+                <div class="stat-bar">
+                    <div class="stat-fill happy-fill" id="happyBar"></div>
+                </div>
+                <span id="happyValue">-</span>
+            </div>
+            <div class="stat">
+                <span>Age:</span>
+                <span id="ageValue">- seconds</span>
+            </div>
+        </div>
+
+        <div>
+            <button onclick="feedPet()">🍖 Feed</button>
+            <button onclick="cleanPet()">🧼 Clean</button>
+            <button onclick="resetPet()">🔄 Reset</button>
+            <button onclick="saveToStorage()">💾 Save</button>
+            <button onclick="loadFromStorage()">📂 Load</button>
+        </div>
+
+        <div class="info">
+            <strong>Note:</strong> The pet's hunger and cleanliness change over time. 
+            Feed and clean your pet to keep it happy! Data is saved to localStorage.
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            createPet,
+            tickPet,
+            feedPet as feedPetEngine,
+            cleanPet as cleanPetEngine,
+            serializePet,
+            deserializePet,
+        } from './dist/index.js';
+
+        let currentPet = null;
+        let lastUpdate = Date.now();
+
+        // Initialize or load pet
+        function initPet() {
+            const saved = localStorage.getItem('virtualPet');
+            if (saved) {
+                try {
+                    currentPet = deserializePet(saved);
+                    console.log('Loaded pet from localStorage');
+                } catch (e) {
+                    console.error('Failed to load pet:', e);
+                    currentPet = createPet('Buddy');
+                }
+            } else {
+                currentPet = createPet('Buddy');
+            }
+            lastUpdate = Date.now();
+            updateDisplay();
+        }
+
+        // Update the display
+        function updateDisplay() {
+            if (!currentPet) return;
+
+            document.getElementById('petName').textContent = currentPet.name;
+            document.getElementById('hungerValue').textContent = Math.round(currentPet.hunger);
+            document.getElementById('cleanValue').textContent = Math.round(currentPet.cleanliness);
+            document.getElementById('happyValue').textContent = Math.round(currentPet.happiness);
+            document.getElementById('ageValue').textContent = Math.round(currentPet.age) + ' seconds';
+
+            document.getElementById('hungerBar').style.width = currentPet.hunger + '%';
+            document.getElementById('cleanBar').style.width = currentPet.cleanliness + '%';
+            document.getElementById('happyBar').style.width = currentPet.happiness + '%';
+        }
+
+        // Game loop - update pet based on elapsed time
+        function gameLoop() {
+            if (!currentPet) return;
+
+            const now = Date.now();
+            const deltaSeconds = (now - lastUpdate) / 1000;
+            
+            if (deltaSeconds > 0.1) { // Update every 100ms
+                currentPet = tickPet(currentPet, deltaSeconds);
+                lastUpdate = now;
+                updateDisplay();
+                
+                // Auto-save every tick
+                localStorage.setItem('virtualPet', serializePet(currentPet));
+            }
+        }
+
+        // Action functions (exposed globally)
+        window.feedPet = function() {
+            currentPet = feedPetEngine(currentPet);
+            updateDisplay();
+            localStorage.setItem('virtualPet', serializePet(currentPet));
+        };
+
+        window.cleanPet = function() {
+            currentPet = cleanPetEngine(currentPet);
+            updateDisplay();
+            localStorage.setItem('virtualPet', serializePet(currentPet));
+        };
+
+        window.resetPet = function() {
+            currentPet = createPet('Buddy');
+            lastUpdate = Date.now();
+            updateDisplay();
+            localStorage.setItem('virtualPet', serializePet(currentPet));
+        };
+
+        window.saveToStorage = function() {
+            const json = serializePet(currentPet);
+            localStorage.setItem('virtualPet', json);
+            alert('Pet saved to localStorage!');
+        };
+
+        window.loadFromStorage = function() {
+            const saved = localStorage.getItem('virtualPet');
+            if (saved) {
+                currentPet = deserializePet(saved);
+                lastUpdate = Date.now();
+                updateDisplay();
+                alert('Pet loaded from localStorage!');
+            } else {
+                alert('No saved pet found!');
+            }
+        };
+
+        // Start the game
+        initPet();
+        setInterval(gameLoop, 100); // Update 10 times per second
+    </script>
+</body>
+</html>

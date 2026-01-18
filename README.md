@@ -137,6 +137,24 @@ npm run example
 
 This will run a demonstration showing all the features of the pet engine.
 
+## Browser Demo
+
+Open `demo.html` in a web browser to see an interactive demonstration of the pet engine. The demo includes:
+- Real-time pet stat updates
+- Feed and clean buttons
+- LocalStorage persistence
+- Visual stat bars
+
+To run the browser demo:
+1. Build the project: `npm run build`
+2. Serve the directory with a local web server (required for ES modules):
+   ```bash
+   npx serve .
+   # or
+   python3 -m http.server
+   ```
+3. Open `http://localhost:3000/demo.html` (or appropriate port)
+
 ## Running Tests
 
 ```bash
