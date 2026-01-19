@@ -12,6 +12,7 @@ import type {
 } from "./types.js";
 import { ENGINE_VERSION } from "./types.js";
 import { PetSpecies, PetLocation, PetMood, LifeStage } from "./types.js";
+import { isRecord } from "./utils.js";
 
 /**
  * Validates that a value is a valid enum member.
@@ -21,13 +22,6 @@ function isValidEnum<T extends Record<string, string>>(
   enumObj: T
 ): value is T[keyof T] {
   return Object.values(enumObj).includes(value as string);
-}
-
-/**
- * Validates that an object has the structure of a Pet.
- */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 function isStringArray(value: unknown): value is string[] {
@@ -163,18 +157,25 @@ export function normalizePet(
   pet: Pet,
   engineVersion: string = ENGINE_VERSION
 ): Pet {
-  return {
+  const normalized: Pet = {
     ...pet,
     achievements: Array.isArray(pet.achievements) ? [...pet.achievements] : [],
-    travelHistory: Array.isArray(pet.travelHistory) ? [...pet.travelHistory] : [],
+    travelHistory: Array.isArray(pet.travelHistory)
+      ? pet.travelHistory.map((entry) => ({ ...entry }))
+      : [],
     meta: isPetMeta(pet.meta)
       ? { revision: pet.meta.revision, lastSourceId: pet.meta.lastSourceId }
       : { revision: 0, lastSourceId: "unknown" },
     engineVersion: pet.engineVersion ?? engineVersion,
     extended: isRecord(pet.extended) ? { ...(pet.extended as ExtendedData) } : {},
-    signature: pet.signature,
     tampered: pet.tampered ?? false,
   };
+
+  if (pet.signature !== undefined) {
+    normalized.signature = pet.signature;
+  }
+
+  return normalized;
 }
 
 /**
@@ -250,7 +251,7 @@ export function decodePet(encoded: string): OperationResult<Pet> {
  * @returns A new Pet object with the same values
  */
 export function clonePet(pet: Pet): Pet {
-  return normalizePet({
+  const cloned: Pet = {
     id: pet.id,
     name: pet.name,
     species: pet.species,
@@ -276,9 +277,17 @@ export function clonePet(pet: Pet): Pet {
     meta: pet.meta,
     engineVersion: pet.engineVersion,
     extended: pet.extended,
-    signature: pet.signature,
-    tampered: pet.tampered,
-  });
+  };
+
+  if (pet.signature !== undefined) {
+    cloned.signature = pet.signature;
+  }
+
+  if (pet.tampered !== undefined) {
+    cloned.tampered = pet.tampered;
+  }
+
+  return normalizePet(cloned);
 }
 
 /**
