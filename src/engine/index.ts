@@ -16,6 +16,7 @@ export type {
   PetMeta,
   ExtendedData,
   ServerIdentity,
+  PetEvent,
 } from "./types.js";
 
 export type {
@@ -31,7 +32,12 @@ export {
   PetSpecies,
   PetMood,
   LifeStage,
+  PetPersonality,
+  ActivityType,
   DEFAULT_PET_CONFIG,
+  EASY_MODE,
+  NORMAL_MODE,
+  HARD_MODE,
   ENGINE_VERSION,
 } from "./types.js";
 
@@ -39,9 +45,12 @@ export {
 export {
   createPet,
   tickPet,
+  tickPetWithEvents,
   feedPet,
   cleanPet,
   playWithPet,
+  performActivity,
+  interactPets,
   toggleSleep,
   healPet,
   movePet,

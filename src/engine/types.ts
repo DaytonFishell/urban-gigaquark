@@ -36,6 +36,58 @@ export enum PetMood {
 }
 
 /**
+ * Represents the personality trait of a pet, which modifies stat decay rates and action bonuses.
+ */
+export enum PetPersonality {
+  /** Slower energy decay; slightly reduced action bonuses */
+  Lazy = "lazy",
+  /** Faster energy and hunger decay; boosted play bonuses */
+  Energetic = "energetic",
+  /** Faster happiness decay; less effective actions */
+  Shy = "shy",
+  /** Slower happiness decay; improved action bonuses */
+  Social = "social",
+  /** Slightly higher decay across the board; reduced action bonuses */
+  Stubborn = "stubborn",
+  /** Boosted happiness from play; mild decay increase */
+  Playful = "playful",
+}
+
+/**
+ * Represents a distinct activity type for mini-games.
+ */
+export enum ActivityType {
+  /** High happiness gain, moderate energy cost */
+  Fetch = "fetch",
+  /** Moderate happiness gain, high energy cost, high XP reward */
+  Puzzle = "puzzle",
+  /** Restores energy; slight hunger decrease */
+  Nap = "nap",
+  /** High XP reward, high energy cost */
+  Training = "training",
+}
+
+/**
+ * Identifies what kind of event occurred during a tick or action.
+ */
+export type PetEventType =
+  | "evolved"
+  | "died"
+  | "becameSick"
+  | "recovered"
+  | "achievementUnlocked"
+  | "lowStat"
+  | "autoWoke";
+
+/**
+ * An event produced by the engine describing a notable state change.
+ */
+export interface PetEvent {
+  type: PetEventType;
+  payload?: Record<string, unknown>;
+}
+
+/**
  * Represents the life stage of a pet.
  */
 export enum LifeStage {
@@ -111,6 +163,12 @@ export interface Pet {
 
   /** Total times the pet has been played with */
   timesPlayed: number;
+
+  /** Personality trait that modifies decay rates and action bonuses */
+  personality?: PetPersonality;
+
+  /** Whether the pet has died (health reached 0) */
+  isDead?: boolean;
 
   /** Achievements unlocked by the pet */
   achievements: string[];
@@ -201,6 +259,13 @@ export interface PetConfig {
 
   /** Minutes required for each life stage */
   minutesPerStage: number;
+
+  /**
+   * Maximum allowed dtMinutes per tick call.
+   * Prevents unrealistically large time jumps (e.g. months offline)
+   * from instantly flooring stats. Defaults to 10080 (one week).
+   */
+  maxDtMinutes?: number;
 }
 
 /**
@@ -214,6 +279,40 @@ export const DEFAULT_PET_CONFIG: PetConfig = {
   energyRecoveryRate: 1, // Gains 1 energy every minute when sleeping
   experiencePerStage: 100, // 100 XP needed to evolve
   minutesPerStage: 1440, // 24 hours per life stage
+  maxDtMinutes: 10080, // Cap time-jump at 1 week
+};
+
+/**
+ * Easy-mode preset: all decay rates are halved, more forgiving gameplay.
+ */
+export const EASY_MODE: PetConfig = {
+  hungerDecayRate: 4,
+  happinessDecayRate: 10,
+  cleanlinessDecayRate: 20,
+  energyDecayRate: 6,
+  energyRecoveryRate: 2,
+  experiencePerStage: 50,
+  minutesPerStage: 1440,
+  maxDtMinutes: 10080,
+};
+
+/**
+ * Normal-mode preset: same as DEFAULT_PET_CONFIG.
+ */
+export const NORMAL_MODE: PetConfig = { ...DEFAULT_PET_CONFIG };
+
+/**
+ * Hard-mode preset: decay rates are doubled, more demanding gameplay.
+ */
+export const HARD_MODE: PetConfig = {
+  hungerDecayRate: 1,
+  happinessDecayRate: 2,
+  cleanlinessDecayRate: 5,
+  energyDecayRate: 1.5,
+  energyRecoveryRate: 0.5,
+  experiencePerStage: 200,
+  minutesPerStage: 1440,
+  maxDtMinutes: 10080,
 };
 
 /**
