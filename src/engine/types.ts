@@ -111,6 +111,61 @@ export interface Pet {
 
   /** Total times the pet has been played with */
   timesPlayed: number;
+
+  /** Achievements unlocked by the pet */
+  achievements: string[];
+
+  /** Travel history entries for cross-server syncing */
+  travelHistory: TravelEntry[];
+
+  /** Metadata for synchronization and revision tracking */
+  meta: PetMeta;
+
+  /** Engine version that last updated this pet */
+  engineVersion: string;
+
+  /** Extended namespaces for custom fields */
+  extended: ExtendedData;
+
+  /** Optional signature for anti-tamper verification */
+  signature?: string;
+
+  /** Indicates whether a signature check failed */
+  tampered?: boolean;
+}
+
+/**
+ * Metadata for revision tracking.
+ */
+export interface PetMeta {
+  revision: number;
+  lastSourceId: string;
+}
+
+/**
+ * Travel history entry for a pet.
+ */
+export interface TravelEntry {
+  serverId: string;
+  serverName?: string;
+  arrivalTimestamp: string;
+  departureTimestamp?: string;
+  engineVersion: string;
+}
+
+/**
+ * Extended namespaces for custom data.
+ */
+export type ExtendedData = Record<string, unknown>;
+
+/**
+ * Identifies a server participating in sync.
+ */
+export interface ServerIdentity {
+  id: string;
+  name: string;
+  ownerName?: string;
+  engineVersion: string;
 }
 
 /**
@@ -160,3 +215,8 @@ export const DEFAULT_PET_CONFIG: PetConfig = {
   experiencePerStage: 100, // 100 XP needed to evolve
   minutesPerStage: 1440, // 24 hours per life stage
 };
+
+/**
+ * Current engine version identifier.
+ */
+export const ENGINE_VERSION = "1.0.0";

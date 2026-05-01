@@ -13,6 +13,7 @@ import {
   PetMood,
   LifeStage,
   DEFAULT_PET_CONFIG,
+  ENGINE_VERSION,
 } from "./types.js";
 
 /**
@@ -55,6 +56,15 @@ export function createPet(name: string, species: PetSpecies): Pet {
     timesFed: 0,
     timesCleaned: 0,
     timesPlayed: 0,
+    achievements: [],
+    travelHistory: [],
+    meta: {
+      revision: 0,
+      lastSourceId: "local",
+    },
+    engineVersion: ENGINE_VERSION,
+    extended: {},
+    tampered: false,
   };
 }
 
