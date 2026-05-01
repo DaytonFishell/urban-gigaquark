@@ -215,6 +215,8 @@ export function createPet(
   }
 
   const idx = Math.floor(Math.random() * ALL_PERSONALITIES.length);
+  // The `?? PetPersonality.Social` fallback satisfies `noUncheckedIndexedAccess`;
+  // idx is always a valid index so this branch is never reached at runtime.
   const resolvedPersonality: PetPersonality =
     personality ?? (ALL_PERSONALITIES[idx] ?? PetPersonality.Social);
 
