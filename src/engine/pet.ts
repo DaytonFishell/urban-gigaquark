@@ -214,6 +214,10 @@ export function createPet(
     throw new Error(`Invalid species: "${species}". Must be one of: ${Object.values(PetSpecies).join(", ")}`);
   }
 
+  if (personality !== undefined && !Object.values(PetPersonality).includes(personality)) {
+    throw new Error(`Invalid personality: "${personality}".`);
+  }
+
   const idx = Math.floor(Math.random() * ALL_PERSONALITIES.length);
   // The `?? PetPersonality.Social` fallback satisfies `noUncheckedIndexedAccess`;
   // idx is always a valid index so this branch is never reached at runtime.
