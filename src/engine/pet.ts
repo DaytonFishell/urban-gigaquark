@@ -19,6 +19,22 @@ import {
   ENGINE_VERSION,
 } from "./types.js";
 
+function validateAmount(value: number, label: string): void {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`${label} must be finite and nonnegative.`);
+  }
+}
+
+function validateConfig(config: PetConfig): void {
+  for (const key of ["hungerDecayRate", "happinessDecayRate", "cleanlinessDecayRate",
+    "energyDecayRate", "energyRecoveryRate", "experiencePerStage", "minutesPerStage"] as const) {
+    if (!Number.isFinite(config[key]) || config[key] <= 0) {
+      throw new Error(`${key} must be finite and positive.`);
+    }
+  }
+  if (config.maxDtMinutes !== undefined) validateAmount(config.maxDtMinutes, "maxDtMinutes");
+}
+
 /**
  * Generates a unique ID for a pet.
  * Uses timestamp + random string for uniqueness.
@@ -206,7 +222,7 @@ export function createPet(
   species: PetSpecies,
   personality?: PetPersonality
 ): Pet {
-  if (!name || name.trim().length === 0) {
+  if (typeof name !== "string" || name.trim().length === 0) {
     throw new Error("Pet name must not be empty.");
   }
 
@@ -368,6 +384,8 @@ export function tickPetWithEvents(
     throw new Error("Elapsed minutes must be finite.");
   }
 
+  validateConfig(config);
+
   // Cap the time delta to prevent unrealistically large jumps
   const maxDt = config.maxDtMinutes ?? 10080;
   const dt = Math.max(0, Math.min(dtMinutes, maxDt));
@@ -515,6 +533,7 @@ export function tickPetWithEvents(
  */
 export function feedPet(pet: Pet, amount: number = 30): Pet {
   if (pet.isDead) return pet;
+  validateAmount(amount, "amount");
 
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
   const hungerGain = amount * bonus;
@@ -545,6 +564,7 @@ export function feedPet(pet: Pet, amount: number = 30): Pet {
  */
 export function cleanPet(pet: Pet, amount: number = 40): Pet {
   if (pet.isDead) return pet;
+  validateAmount(amount, "amount");
 
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
   const cleanlinessGain = amount * bonus;
@@ -575,6 +595,7 @@ export function cleanPet(pet: Pet, amount: number = 40): Pet {
  */
 export function playWithPet(pet: Pet, duration: number = 1): Pet {
   if (pet.isDead) return pet;
+  validateAmount(duration, "duration");
 
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
   const happinessGain = 20 * duration * bonus;
@@ -742,6 +763,7 @@ export function toggleSleep(pet: Pet, shouldSleep: boolean): Pet {
  */
 export function healPet(pet: Pet, amount: number = 50): Pet {
   if (pet.isDead) return pet;
+  validateAmount(amount, "amount");
 
   const newHealth = clamp(pet.health + amount, 0, 100);
 

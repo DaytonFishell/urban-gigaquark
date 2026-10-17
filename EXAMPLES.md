@@ -44,23 +44,12 @@ console.log(`Mood: ${myPet.mood}, Health: ${myPet.health}`);
 ### Handling Time Gaps
 
 ```typescript
-import { tickPet } from 'urban-gigaquark';
-import type { Pet } from 'urban-gigaquark';
+import { loadAndTick, serializePet } from 'urban-gigaquark';
 
-function updatePetAfterAbsence(pet: Pet): Pet {
-  // Calculate time since last update
-  const lastUpdate = new Date(pet.lastUpdated).getTime();
-  const now = Date.now();
-  const minutesElapsed = (now - lastUpdate) / (1000 * 60);
-  
-  // Apply time simulation
-  return tickPet(pet, minutesElapsed);
-}
-
-// Usage
-let pet = loadPetFromStorage();
-pet = updatePetAfterAbsence(pet);
-savePetToStorage(pet);
+const savedJson = readSavedJson(); // application storage
+const result = loadAndTick(savedJson);
+if (!result.success || !result.data) throw new Error(result.error);
+writeSavedJson(serializePet(result.data)); // persist catch-up timestamp
 ```
 
 ---
@@ -78,7 +67,7 @@ import {
   cleanPet,
   playWithPet,
   serializePet,
-  deserializePet,
+  loadAndTick,
   PetSpecies,
   type Pet
 } from 'urban-gigaquark';
@@ -91,19 +80,15 @@ class PetManager {
     const saved = localStorage.getItem(this.STORAGE_KEY);
     if (!saved) return null;
     
-    const result = deserializePet(saved);
+    const result = loadAndTick(saved);
     if (!result.success) {
       console.error('Failed to load pet:', result.error);
       return null;
     }
     
-    // Update pet state for time elapsed while app was closed
     const pet = result.data!;
-    const lastUpdate = new Date(pet.lastUpdated).getTime();
-    const now = Date.now();
-    const minutesElapsed = (now - lastUpdate) / (1000 * 60);
-    
-    return tickPet(pet, minutesElapsed);
+    this.savePet(pet);
+    return pet;
   }
   
   // Save the active pet to localStorage
@@ -541,7 +526,7 @@ function checkPetEvents(oldPet: Pet, newPet: Pet): PetEvent[] {
 ## Best Practices
 
 1. **Always save after actions**: Save pet state immediately after any action
-2. **Handle time gaps**: Use `tickPet()` when loading a pet to account for elapsed time
+2. **Handle time gaps**: Use `loadAndTick()` for validated offline catch-up and persist the returned save
 3. **Validate imports**: Always check `success` field when deserializing
 4. **Auto-save regularly**: Set up periodic saves to prevent data loss
 5. **Keep UI reactive**: Update UI whenever pet state changes
@@ -550,3 +535,10 @@ function checkPetEvents(oldPet: Pet, newPet: Pet): PetEvent[] {
 ---
 
 For more information, see the [main README](README.md).
+
+
+### Collection imports and conflict policy
+
+Use the ID-keyed `Map` upsert pattern in [README](README.md#sync-conflicts-and-duplicate-imports) for every QR scan; supply the existing pet through `storedPet` and persist the resulting collection. Decode failures must not modify the collection. Repeated scans of the same transfer retain one pet and one arrival. Conflict selection and limitations are documented alongside that example.
+
+The browser examples are integration sketches: the current package still uses Node `Buffer` and `node:crypto`; browser bundling/runtime compatibility is separate work.

@@ -91,7 +91,7 @@ Each pet has the following properties:
 
 ### Life Stages
 
-Pets evolve through life stages based on age:
+Pets advance through life stages using age and XP thresholds; an existing stage never regresses. Age thresholds are:
 - **Egg** (0-10% of stage time)
 - **Baby** (10-50%)
 - **Child** (50-150%)
@@ -292,3 +292,43 @@ See [LICENSE](LICENSE) file for details.
 ## Contributing
 
 This is a personal project, but suggestions and feedback are welcome via GitHub issues.
+## Reliable saves and offline catch-up
+
+`deserializePet` and `deserializePetCollection` return `OperationResult` failures for malformed saves, invalid timestamps, nonfinite or out-of-range stats, negative progression, and invalid revisions. Missing legacy optional fields receive defaults. Numeric action arguments must be finite and nonnegative; simulation rates and progression thresholds must be finite and positive. `maxDtMinutes` accepts finite nonnegative values (zero disables elapsed simulation). Invalid direct action/config inputs throw; dead-pet operations remain no-ops.
+
+```typescript
+import { loadAndTick, serializePet, NORMAL_MODE } from 'urban-gigaquark';
+
+const result = loadAndTick(savedJson, { config: NORMAL_MODE });
+if (!result.success || !result.data) throw new Error(result.error);
+const updatedJson = serializePet(result.data); // persist this after loading
+```
+
+`loadAndTick(json, { now?: string, config?: PetConfig })` returns `OperationResult<Pet>`. It applies one tick, capped at `maxDtMinutes` (default one week), discards excess elapsed time, and advances the saved timestamp to `now`. Supply an ISO timestamp for reproducible simulation. Equal/future save timestamps do not advance or move backward; dead saves remain unchanged. Invalid save/clock or tick configuration errors become failed results. No simulation/config validation is needed when a dead pet or a nonpositive time gap skips ticking. Saving the returned state prevents repeated catch-up.
+
+## Sync conflicts and duplicate imports
+
+Use a collection keyed by pet ID and pass the existing entry as `storedPet` on every import. Importing the same transfer repeatedly then retains one entry without extra arrivals or revision changes. Appending every result to an array will still create duplicates.
+
+```typescript
+import { decodePet, importPet, createServerIdentity, type Pet } from 'urban-gigaquark';
+
+const server = createServerIdentity('hub', 'My Hub');
+const pets = new Map<string, Pet>(); // initialize from persisted collection
+function scan(encoded: string): void {
+  const decoded = decodePet(encoded);
+  if (!decoded.success || !decoded.data) throw new Error(decoded.error);
+  const incoming = decoded.data;
+  const storedPet = pets.get(incoming.id);
+  const result = importPet(incoming, server, storedPet ? { storedPet } : {});
+  pets.set(result.pet.id, result.pet); // persist Array.from(pets.values())
+}
+```
+
+Higher revisions win; lower revisions are ignored. Equal identical revisions retain the stored pet. Equal divergent revisions select a primary by highest XP, then age, then most recent timestamp; exact ties favor the local argument. Core stats and identity/status fields come from that primary; progression counters use maxima, achievements use a union, travel entries are deduplicated, and extension namespaces merge one object level with primary keys winning. A direct conflict merge increments the revision, sets source to `merge`, and clears the signature. Import records an arrival before a conflict merge and may therefore affect its timestamp tie-break; accepted transfers also increment revisions. Merge/import against a different stored ID throws.
+
+This policy is not a commutative CRDT: exact ties depend on argument order, counters are not added, nested extension conflicts can lose secondary values, and local gameplay actions do not themselves increment sync revisions. Revision ordering describes transfers, not every offline action. A higher revision can supersede divergent local care. Signatures are verified when a secret is supplied and a signature is present; they are not a requirement for import. Save-format migrations and storage adapters remain separate work.
+
+## Verification
+
+Run `npm test` for the TypeScript build and Node regression suite, then `node dist/tools/verify.js` for the engine smoke checks.

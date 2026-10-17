@@ -412,11 +412,11 @@ export function recordPetDeparture(
  * The merge strategy follows these rules:
  * 1. If revisions differ, the pet with the higher revision wins (replace/ignore).
  * 2. If revisions are equal but pets are identical, return the local pet unchanged.
- * 3. If revisions are equal but pets differ, perform a deep merge:
- *    - Primary pet is chosen by: highest experience → highest age → most recent lastUpdated.
+ * 3. If revisions are equal but pets differ, perform a field merge:
+ *    - Primary pet is chosen by: highest experience → highest age → most recent lastUpdated; exact ties favor the local pet.
  *    - Progression stats (experience, age, timesFed, etc.) take the maximum value.
  *    - Achievements are unioned (all unique achievements from both pets).
- *    - Extended namespaces are merged, preserving unknown data from both pets.
+ *    - Extended namespaces merge one object level; primary values win conflicting keys.
  *    - Travel histories are merged and deduplicated.
  *    - Revision is bumped and lastSourceId is set to "merge".
  *    - Signature is cleared since the merged data has changed.
@@ -434,6 +434,7 @@ export function recordPetDeparture(
  * ```
  */
 export function mergePets(localPet: Pet, incomingPet: Pet): Pet {
+  if (localPet.id !== incomingPet.id) throw new Error("Cannot merge pets with different IDs.");
   if (incomingPet.meta.revision > localPet.meta.revision) {
     return normalizePet(incomingPet);
   }
@@ -628,6 +629,9 @@ export function importPet(
   server: ServerIdentity,
   options: ImportOptions = {}
 ): ImportResult {
+  if (options.storedPet && options.storedPet.id !== incomingPet.id) {
+    throw new Error("Cannot import against a stored pet with a different ID.");
+  }
   const sourceId = options.sourceId ?? server.id;
   let pet = normalizePet(incomingPet, incomingPet.engineVersion ?? server.engineVersion);
 

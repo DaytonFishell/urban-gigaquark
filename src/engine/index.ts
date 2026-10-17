@@ -82,3 +82,6 @@ export {
   exportPet,
   importPet,
 } from "./sync.js";
+
+export { loadAndTick } from "./serialization.js";
+export type { LoadAndTickOptions } from "./serialization.js";

@@ -4,38 +4,38 @@ A prioritized list of features needed to make this a fully functional virtual pe
 
 ---
 
-## 🔴 Core Engine (Missing Logic)
+## 🔴 Core Engine
 
-- [ ] **Achievement system** — `achievements` field exists on `Pet` but no logic awards them; implement achievement checks (e.g. "Fed 100 times", "Reached Elder stage", "Never got sick")
-- [ ] **Pet death / retirement** — no handling when `health` reaches 0; define what happens (death animation, memorial, restart flow)
-- [ ] **Species-specific stat decay** — all species share identical decay rates; each species (`Dog`, `Cat`, `Bird`, `Fish`, `Lizard`) should have unique hunger/happiness/energy multipliers
-- [ ] **Personality traits** — add a `personality` field that modifies decay rates and action bonuses (e.g. lazy, energetic, shy)
-- [ ] **Care-quality-based evolution** — current evolution is purely age-gated; tie `lifeStage` progression to care history / experience thresholds so neglected pets evolve differently
+- [x] **Achievement system** — Implemented milestone checks after ticks and care actions, including feeding, Elder stage, and sickness history.
+- [ ] **Pet death / retirement** — Engine sets isDead and blocks subsequent actions; death animation, memorial, retirement, and restart UI remain.
+- [x] **Species-specific stat decay** — Species multipliers modify hunger, happiness, cleanliness, and energy decay.
+- [x] **Personality traits** — Six personalities modify decay and care bonuses; legacy saves may omit personality.
+- [x] **Care-quality-based evolution** — Progression uses age and XP thresholds and never regresses an existing life stage.
 - [ ] **Items and inventory** — add `inventory` field to `Pet`; implement consumable items (food types, toys, medicine) with varying stat effects
-- [ ] **Mini-games / activities** — `playWithPet` is a single function; add distinct activity types (fetch, puzzle, nap) that award different stat/XP combinations
-- [ ] **Multi-pet interactions** — implement `interactPets(petA, petB)` for friendship/rivalry mechanics and stat effects
+- [ ] **Mini-games / activities** — Fetch, puzzle, nap, and training stat/XP actions exist; interactive mini-game interfaces remain.
+- [ ] **Multi-pet interactions** — interactPets applies mood-based happiness and XP effects; persistent friendship/rivalry tracking remains.
 - [ ] **Breeding / offspring** — `breedPets(petA, petB)` returning a new egg with traits inherited from both parents
 - [ ] **Weather / environmental effects** — location-based modifiers (Park in rain drains cleanliness faster; Vet visit accelerates healing)
-- [ ] **Event / notification hooks** — the example code in `EXAMPLES.md` shows a `checkPetEvents` pattern; promote this into a first-class engine API (`onTick` callbacks or returned event list from `tickPet`)
+- [x] **Event / notification hooks** — tickPetWithEvents returns typed events for evolution, death, sickness, achievements, low stats, and waking.
 
 ---
 
 ## 🟠 Persistence & Sync
 
-- [ ] **Conflict resolution strategy** — `sync.ts` has revision tracking but no documented merge strategy when two devices both modify the same pet offline
+- [x] **Conflict resolution strategy** — Existing revision and equal-revision merge policy is documented and regression tested; see README limitations.
 - [ ] **Server-side storage adapter** — provide a reference adapter interface (IndexedDB, SQLite, REST) so integrators don't have to write one from scratch
-- [ ] **Auto-tick on load** — document and/or export a helper (`loadAndTick`) that handles the common pattern of catching up elapsed time on deserialization (repeated in `EXAMPLES.md` in multiple places)
-- [ ] **Import deduplication** — prevent duplicate pets appearing in a collection when the same QR code is scanned twice
-- [ ] **Export format versioning** — plan a migration path for when `Pet` schema changes; `engineVersion` exists but no upgrade migration code
+- [x] **Auto-tick on load** — loadAndTick validates JSON, catches up once with the configured cap, and supports an explicit clock.
+- [x] **Import deduplication** — Documented ID-keyed upserts using storedPet prevent duplicate collection entries; repeated-scan regression test included.
+- [ ] **Export format versioning** — engineVersion and a version-translator registry exist; explicit save-format migrations and unsupported-version policy remain.
 
 ---
 
 ## 🟡 Developer Experience
 
-- [ ] **Test suite** — no automated tests; add unit tests for `tickPet`, `feedPet`, `healPet`, serialization round-trips, and edge cases (zero stats, max age, NaN guards)
-- [ ] **Validation on `createPet` inputs** — no guards against empty name or invalid species value at runtime
-- [ ] **`tickPet` cap on `dtMinutes`** — extremely large time gaps (e.g. months offline) produce unrealistic stat floors instantly; add an optional max-tick-per-call cap
-- [ ] **`PetConfig` presets** — export named difficulty presets (`EASY_MODE`, `NORMAL_MODE`, `HARD_MODE`) as part of the public API rather than leaving them to example code only
+- [x] **Test suite** — Node test suite covers engine actions, numeric boundaries, serialization, cloning, sync, and offline catch-up.
+- [x] **Validation on `createPet` inputs** — Runtime guards reject empty/non-string names and invalid species or personalities.
+- [x] **`tickPet` cap on `dtMinutes`** — Finite nonnegative maxDtMinutes caps each call; defaults to one week. Numeric config validation included.
+- [x] **`PetConfig` presets** — EASY_MODE, NORMAL_MODE, and HARD_MODE are exported with DEFAULT_PET_CONFIG.
 - [ ] **JSDoc / TypeDoc site** — all public functions have JSDoc comments but no generated documentation site
 
 ---
