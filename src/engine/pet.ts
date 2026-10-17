@@ -199,7 +199,7 @@ function checkAchievements(
  * @param species - Species type (must be a valid PetSpecies value)
  * @param personality - Optional personality trait; a random one is chosen if omitted
  * @returns A new Pet object in egg stage
- * @throws Error if name is empty or species is invalid
+ * @throws Error if name is empty, species is invalid, or personality is invalid
  */
 export function createPet(
   name: string,
@@ -364,6 +364,10 @@ export function tickPetWithEvents(
     return { pet, events };
   }
 
+  if (!Number.isFinite(dtMinutes)) {
+    throw new Error("Elapsed minutes must be finite.");
+  }
+
   // Cap the time delta to prevent unrealistically large jumps
   const maxDt = config.maxDtMinutes ?? 10080;
   const dt = Math.max(0, Math.min(dtMinutes, maxDt));
@@ -377,11 +381,22 @@ export function tickPetWithEvents(
   // Update age
   updated.ageMinutes += dt;
 
-  // Apply stat decay based on time elapsed
-  if (!pet.isSleeping) {
+  // Split the tick at auto-wake so the remaining time uses awake decay.
+  let awakeDt = dt;
+  if (pet.isSleeping) {
+    const sleepDt = Math.min(dt, Math.max(0, 100 - pet.energy) * config.energyRecoveryRate);
+    updated.energy = clamp(pet.energy + sleepDt / config.energyRecoveryRate, 0, 100);
+    awakeDt = dt - sleepDt;
+    if (updated.energy >= 100) {
+      updated.isSleeping = false;
+      events.push({ type: "autoWoke" });
+    }
+  }
+
+  if (!updated.isSleeping) {
     updated.hunger = clamp(
       updated.hunger -
-        (dt / config.hungerDecayRate) *
+        (awakeDt / config.hungerDecayRate) *
           speciesMult.hunger *
           personalityMod.hungerDecayMult,
       0,
@@ -390,7 +405,7 @@ export function tickPetWithEvents(
 
     updated.happiness = clamp(
       updated.happiness -
-        (dt / config.happinessDecayRate) *
+        (awakeDt / config.happinessDecayRate) *
           speciesMult.happiness *
           personalityMod.happinessDecayMult,
       0,
@@ -399,7 +414,7 @@ export function tickPetWithEvents(
 
     updated.energy = clamp(
       updated.energy -
-        (dt / config.energyDecayRate) *
+        (awakeDt / config.energyDecayRate) *
           speciesMult.energy *
           personalityMod.energyDecayMult,
       0,
@@ -410,20 +425,7 @@ export function tickPetWithEvents(
     const avgStats =
       (updated.hunger + updated.happiness + updated.cleanliness + updated.energy) / 4;
     if (avgStats > 50 && !updated.isSick) {
-      updated.experience += dt * 0.02;
-    }
-  } else {
-    // Energy recovers when sleeping
-    updated.energy = clamp(
-      updated.energy + dt / config.energyRecoveryRate,
-      0,
-      100
-    );
-
-    // Auto-wake when energy is full
-    if (updated.energy >= 100) {
-      updated.isSleeping = false;
-      events.push({ type: "autoWoke" });
+      updated.experience += awakeDt * 0.02;
     }
   }
 
@@ -480,7 +482,11 @@ export function tickPetWithEvents(
 
   // Update life stage (care-quality-based: requires both age and XP)
   const previousStage = pet.lifeStage;
-  updated.lifeStage = calculateLifeStage(updated.ageMinutes, updated.experience, config);
+  const nextStage = calculateLifeStage(updated.ageMinutes, updated.experience, config);
+  const stages = Object.values(LifeStage);
+  if (stages.indexOf(nextStage) > stages.indexOf(previousStage)) {
+    updated.lifeStage = nextStage;
+  }
   if (updated.lifeStage !== previousStage) {
     events.push({ type: "evolved", payload: { from: previousStage, to: updated.lifeStage } });
   }
@@ -508,6 +514,8 @@ export function tickPetWithEvents(
  * @returns New pet state with updated stats
  */
 export function feedPet(pet: Pet, amount: number = 30): Pet {
+  if (pet.isDead) return pet;
+
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
   const hungerGain = amount * bonus;
   const happinessGain = 5 * bonus;
@@ -536,6 +544,8 @@ export function feedPet(pet: Pet, amount: number = 30): Pet {
  * @returns New pet state with updated stats
  */
 export function cleanPet(pet: Pet, amount: number = 40): Pet {
+  if (pet.isDead) return pet;
+
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
   const cleanlinessGain = amount * bonus;
   const happinessGain = 3 * bonus;
@@ -564,6 +574,8 @@ export function cleanPet(pet: Pet, amount: number = 40): Pet {
  * @returns New pet state with updated stats
  */
 export function playWithPet(pet: Pet, duration: number = 1): Pet {
+  if (pet.isDead) return pet;
+
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
   const happinessGain = 20 * duration * bonus;
   const energyCost = 10 * duration;
@@ -598,6 +610,8 @@ export function playWithPet(pet: Pet, duration: number = 1): Pet {
  * @returns New pet state with updated stats
  */
 export function performActivity(pet: Pet, activity: ActivityType): Pet {
+  if (pet.isDead) return pet;
+
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
   let updatedPet: Pet;
 
@@ -666,6 +680,8 @@ export function performActivity(pet: Pet, activity: ActivityType): Pet {
  * @returns Updated states for both pets as [newPetA, newPetB]
  */
 export function interactPets(petA: Pet, petB: Pet): [Pet, Pet] {
+  if (petA.isDead || petB.isDead) return [petA, petB];
+
   const bonusA = getPersonalityModifiers(petA).actionBonusMult;
   const bonusB = getPersonalityModifiers(petB).actionBonusMult;
 
@@ -709,6 +725,8 @@ export function interactPets(petA: Pet, petB: Pet): [Pet, Pet] {
  * @returns New pet state
  */
 export function toggleSleep(pet: Pet, shouldSleep: boolean): Pet {
+  if (pet.isDead) return pet;
+
   return {
     ...pet,
     isSleeping: shouldSleep,
@@ -723,6 +741,8 @@ export function toggleSleep(pet: Pet, shouldSleep: boolean): Pet {
  * @returns New pet state
  */
 export function healPet(pet: Pet, amount: number = 50): Pet {
+  if (pet.isDead) return pet;
+
   const newHealth = clamp(pet.health + amount, 0, 100);
 
   return {
@@ -741,6 +761,8 @@ export function healPet(pet: Pet, amount: number = 50): Pet {
  * @returns New pet state
  */
 export function movePet(pet: Pet, location: PetLocation): Pet {
+  if (pet.isDead) return pet;
+
   return {
     ...pet,
     location,

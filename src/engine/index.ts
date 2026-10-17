@@ -17,6 +17,7 @@ export type {
   ExtendedData,
   ServerIdentity,
   PetEvent,
+  PetEventType,
 } from "./types.js";
 
 export type {

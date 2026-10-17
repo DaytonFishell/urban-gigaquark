@@ -2,7 +2,7 @@
  * Synchronization utilities for cross-server pet syncing.
  */
 
-const crypto = (globalThis as any).crypto;
+import * as crypto from "node:crypto";
 
 import type {
   Pet,
@@ -132,6 +132,8 @@ function canonicalCoreData(pet: Pet): Record<string, unknown> {
     createdAt: pet.createdAt,
     isSick: pet.isSick,
     isSleeping: pet.isSleeping,
+    personality: pet.personality ?? null,
+    isDead: pet.isDead ?? false,
     experience: pet.experience,
     timesFed: pet.timesFed,
     timesCleaned: pet.timesCleaned,

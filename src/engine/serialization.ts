@@ -280,6 +280,7 @@ export function clonePet(pet: Pet): Pet {
     createdAt: pet.createdAt,
     isSick: pet.isSick,
     isSleeping: pet.isSleeping,
+    isDead: pet.isDead ?? false,
     experience: pet.experience,
     timesFed: pet.timesFed,
     timesCleaned: pet.timesCleaned,
@@ -290,6 +291,10 @@ export function clonePet(pet: Pet): Pet {
     engineVersion: pet.engineVersion,
     extended: pet.extended,
   };
+
+  if (pet.personality !== undefined) {
+    cloned.personality = pet.personality;
+  }
 
   if (pet.signature !== undefined) {
     cloned.signature = pet.signature;
