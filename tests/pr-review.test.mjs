@@ -14,11 +14,12 @@ test('creation rejects invalid runtime personalities and accepts all enum values
   assert.ok(Object.values(engine.PetPersonality).includes(engine.createPet('Test', engine.PetSpecies.Cat).personality));
 });
 
-test('cloning preserves personality and death without sharing mutable collections', () => {
+test('cloning preserves personality and restores old death state without sharing collections', () => {
   const pet = { ...makePet(), isDead: true };
   const clone = engine.clonePet(pet);
   assert.equal(clone.personality, pet.personality);
-  assert.equal(clone.isDead, true);
+  assert.equal(clone.isDead, false);
+  assert.equal(clone.health, 100);
   clone.achievements.push('test');
   assert.deepEqual(pet.achievements, []);
   const { personality, isDead, ...legacy } = pet;
@@ -35,28 +36,30 @@ test('signatures cover personality and death state', () => {
   }
 });
 
-test('equal-revision conflicts detect personality-only and death-only changes', () => {
+test('equal-revision personality conflicts merge while legacy death is normalized away', () => {
   const pet = makePet();
-  for (const change of [{ personality: engine.PetPersonality.Lazy }, { isDead: true }]) {
-    const incoming = { ...pet, ...change, lastUpdated: pet.lastUpdated };
-    const result = engine.importPet(incoming, engine.createServerIdentity('test', 'Test'), { storedPet: pet });
-    assert.equal(result.merged, true);
-    assert.equal(result.pet.meta.lastSourceId, 'merge');
-    assert.equal(engine.mergePets(incoming, pet).isDead, incoming.isDead);
-    assert.equal(engine.mergePets(incoming, pet).personality, incoming.personality);
-  }
+  const incoming = { ...pet, personality: engine.PetPersonality.Lazy };
+  const result = engine.importPet(incoming, engine.createServerIdentity('test', 'Test'), { storedPet: pet });
+  assert.equal(result.merged, true);
+  assert.equal(result.pet.meta.lastSourceId, 'merge');
+  assert.equal(engine.mergePets(incoming, pet).personality, incoming.personality);
+  const revived = engine.mergePets({ ...pet, isDead: true }, pet);
+  assert.equal(revived.isDead, false);
+  assert.equal(revived.health, 100);
 });
 
-test('negative partner moods reduce happiness and positive moods increase it', () => {
+test('all social visits are positive, including partners with legacy negative moods', () => {
   const pet = makePet();
-  for (const mood of [engine.PetMood.Angry, engine.PetMood.Sick]) {
-    assert.ok(engine.interactPets(pet, { ...pet, mood })[0].happiness < pet.happiness);
+  for (const mood of ['angry', 'sick', 'sad', engine.PetMood.Neutral, engine.PetMood.Happy]) {
+    const [a, b] = engine.interactPets(pet, { ...pet, mood });
+    assert.ok(a.happiness > pet.happiness);
+    assert.ok(b.happiness > pet.happiness);
+    assert.ok([engine.PetMood.Neutral, engine.PetMood.Happy].includes(a.mood));
   }
-  assert.ok(engine.interactPets(pet, { ...pet, mood: engine.PetMood.Happy })[0].happiness > pet.happiness);
 });
 
 test('auto-wake applies awake decay for remaining tick time', () => {
-  const pet = { ...makePet(), isSleeping: true, energy: 99 };
+  const pet = { ...makePet(), hunger: 100, isSleeping: true, energy: 99 };
   const sleepMinutes = engine.DEFAULT_PET_CONFIG.energyRecoveryRate;
   const result = engine.tickPetWithEvents(pet, sleepMinutes + 10);
   assert.equal(result.pet.isSleeping, false);
@@ -77,13 +80,22 @@ test('ticks reject nonfinite elapsed time and preserve existing evolution', () =
   assert.equal(engine.tickPet(pet, -1).ageMinutes, pet.ageMinutes);
 });
 
-test('dead pets cannot act or interact', () => {
-  const pet = { ...makePet(), isDead: true, health: 0 };
+test('legacy dead pets can immediately act and interact again', () => {
+  const pet = { ...makePet(), isDead: true, health: 0, isSick: true, mood: 'sick' };
+  const original = structuredClone(pet);
   for (const action of [engine.feedPet, engine.cleanPet, engine.playWithPet, engine.healPet,
     p => engine.toggleSleep(p, true), p => engine.movePet(p, engine.PetLocation.Home),
     ...Object.values(engine.ActivityType).map(activity => p => engine.performActivity(p, activity)),
-    p => engine.tickPet(p, 10)]) assert.equal(action(pet), pet);
-  const living = makePet();
-  assert.deepEqual(engine.interactPets(pet, living), [pet, living]);
-  assert.deepEqual(engine.interactPets(living, pet), [living, pet]);
+    p => engine.tickPet(p, 10)]) {
+    const result = action(pet);
+    assert.equal(result.isDead, false);
+    assert.equal(result.isSick, false);
+    assert.equal(result.health, 100);
+    assert.ok([engine.PetMood.Neutral, engine.PetMood.Happy].includes(result.mood));
+  }
+  const [a, b] = engine.interactPets(pet, makePet());
+  assert.ok(a.timesPlayed > pet.timesPlayed);
+  assert.equal(a.isDead, false);
+  assert.equal(b.isDead, false);
+  assert.deepEqual(pet, original);
 });

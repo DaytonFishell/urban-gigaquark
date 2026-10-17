@@ -11,6 +11,7 @@ import type {
   PetMeta,
   PetConfig,
 } from "./types.js";
+import { normalizeWellbeing } from "./wellbeing.js";
 import { tickPet } from "./pet.js";
 import { ENGINE_VERSION } from "./types.js";
 import { PetSpecies, PetLocation, PetMood, LifeStage, PetPersonality } from "./types.js";
@@ -86,7 +87,7 @@ function validatePetStructure(obj: unknown): obj is Pet {
     !isValidEnum(pet.species, PetSpecies) ||
     !isValidEnum(pet.lifeStage, LifeStage) ||
     !isValidEnum(pet.location, PetLocation) ||
-    !isValidEnum(pet.mood, PetMood)
+    !(isValidEnum(pet.mood, PetMood) || ["sad", "angry", "sick"].includes(pet.mood as string))
   ) {
     return false;
   }
@@ -201,7 +202,7 @@ export function normalizePet(
     normalized.signature = pet.signature;
   }
 
-  return normalized;
+  return normalizeWellbeing(normalized);
 }
 
 /**
@@ -211,7 +212,7 @@ export function normalizePet(
  * @returns JSON string representation of the pet
  */
 export function serializePet(pet: Pet, pretty: boolean = false): string {
-  return JSON.stringify(pet, null, pretty ? 2 : 0);
+  return JSON.stringify(normalizePet(pet), null, pretty ? 2 : 0);
 }
 
 /**
@@ -330,7 +331,7 @@ export function clonePet(pet: Pet): Pet {
  * @returns JSON string representation
  */
 export function serializePetCollection(pets: Pet[], pretty: boolean = false): string {
-  return JSON.stringify(pets, null, pretty ? 2 : 0);
+  return JSON.stringify(pets.map(pet => normalizePet(pet)), null, pretty ? 2 : 0);
 }
 
 /**
@@ -385,7 +386,7 @@ export function loadAndTick(json: string, options: LoadAndTickOptions = {}): Ope
     if (!timestamp(now)) throw new Error("now must be a valid timestamp.");
     const pet = loaded.data;
     const elapsed = (Date.parse(now) - Date.parse(pet.lastUpdated)) / 60000;
-    if (pet.isDead || elapsed <= 0) return loaded;
+    if (elapsed <= 0) return loaded;
     return { success: true, data: { ...tickPet(pet, elapsed, options.config), lastUpdated: now } };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : String(error) };

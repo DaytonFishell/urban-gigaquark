@@ -1,22 +1,22 @@
 # Urban Gigaquark — Feature TODO
 
-A prioritized list of features needed to make this a fully functional virtual pet game/platform.
+A roadmap for a relaxing Tamagotchi-style game. Pets never die, become sick, or fall below a neutral mood. Time away is safe, activities are optional, and the game never grades attendance or care. Every future feature must preserve this promise.
 
 ---
 
 ## 🔴 Core Engine
 
-- [x] **Achievement system** — Implemented milestone checks after ticks and care actions, including feeding, Elder stage, and sickness history.
-- [ ] **Pet death / retirement** — Engine sets isDead and blocks subsequent actions; death animation, memorial, retirement, and restart UI remain.
-- [x] **Species-specific stat decay** — Species multipliers modify hunger, happiness, cleanliness, and energy decay.
-- [x] **Personality traits** — Six personalities modify decay and care bonuses; legacy saves may omit personality.
-- [x] **Care-quality-based evolution** — Progression uses age and XP thresholds and never regresses an existing life stage.
-- [ ] **Items and inventory** — add `inventory` field to `Pet`; implement consumable items (food types, toys, medicine) with varying stat effects
+- [x] **Achievement system** — Celebrate shared activities and life stages, without sickness, streak, or perfect-care requirements.
+- [x] **Lifelong companionship** — No death or sickness. Elder pets stay playable; older punitive saves recover automatically. Memorial/death flows are outside the vision.
+- [x] **Species-specific bonus pacing** — Optional bonuses fade at species-specific rates toward a comfortable 50, never below it.
+- [x] **Personality traits** — Six personalities shape bonus pacing and activity enjoyment without creating care obligations.
+- [x] **Relaxed growth** — Life stages follow age, without care-quality or XP gates. Existing stages never regress.
+- [ ] **Items and inventory** — Optional snacks, toys, and decorations with positive effects; no required medicine or upkeep.
 - [ ] **Mini-games / activities** — Fetch, puzzle, nap, and training stat/XP actions exist; interactive mini-game interfaces remain.
-- [ ] **Multi-pet interactions** — interactPets applies mood-based happiness and XP effects; persistent friendship/rivalry tracking remains.
+- [ ] **Multi-pet interactions** — Positive visits already boost both pets. Add optional friendships; avoid rivalry penalties.
 - [ ] **Breeding / offspring** — `breedPets(petA, petB)` returning a new egg with traits inherited from both parents
-- [ ] **Weather / environmental effects** — location-based modifiers (Park in rain drains cleanliness faster; Vet visit accelerates healing)
-- [x] **Event / notification hooks** — tickPetWithEvents returns typed events for evolution, death, sickness, achievements, low stats, and waking.
+- [ ] **Weather / environmental effects** — Cozy settings and optional activity variety; no adverse weather penalties or healing requirements.
+- [x] **Event / notification hooks** — Growth, achievement, and waking events only; no distress or low-stat warnings.
 
 ---
 
@@ -43,19 +43,19 @@ A prioritized list of features needed to make this a fully functional virtual pe
 ## 🟢 Platform Integrations (Out of Engine Scope, But Needed for Full Product)
 
 - [ ] **Browser PWA shell** — service worker, manifest, offline caching for a playable phone-side app
-- [ ] **Push notifications** — alert the user when a stat is critically low while the app is in the background
+- [ ] **Optional celebrations** — User-controlled milestone notices only; no critical-stat, absence, or return-to-prevent-harm notifications.
 - [ ] **QR code generation** — `encodePet` produces a base64 string but no bundled QR rendering; provide a thin optional helper or recommend a specific library
 - [ ] **Camera QR scanner** — reference implementation for scanning a pet QR code using the device camera (WebRTC / `getUserMedia`)
 - [ ] **PC hub UI** — a desktop/web interface to manage a collection of stored pets with drag-and-drop between storage and active slots
 - [ ] **Sprite / animation assets** — each `PetSpecies` and `LifeStage` combination needs visual assets; define a naming convention and asset manifest format
-- [ ] **Sound effects** — optional audio feedback for actions (feed, clean, play, level-up, death)
+- [ ] **Sound effects** — Optional gentle audio for activities, growth, and cozy ambience, with mute controls.
 
 ---
 
 ## 🔵 Polish & Long-Term
 
-- [ ] **Leaderboards / care scoring** — `analyzePet` exists in examples; expose a canonical `careScore` in the engine and define a leaderboard API
+- [ ] **Personal memories** — Optional scrapbook of shared activities and milestones; no care grades or competitive care leaderboards.
 - [ ] **Localization (i18n)** — mood names, species names, life-stage labels, and achievement text are English-only enum strings
 - [ ] **Accessibility** — any UI integration needs keyboard navigation and screen-reader labels for all interactive elements
-- [ ] **Rate-limiting actions** — nothing prevents calling `feedPet` in a tight loop to max out stats instantly; add a cooldown or diminishing-returns mechanic
+- [ ] **Activity pacing** — Optional animation/input pacing for a calm interface; activities remain available without mandatory cooldowns or attendance rewards.
 - [ ] **Telemetry / analytics opt-in** — optional anonymous usage data to understand how pets are cared for across the player base

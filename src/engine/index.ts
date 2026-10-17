@@ -85,3 +85,5 @@ export {
 
 export { loadAndTick } from "./serialization.js";
 export type { LoadAndTickOptions } from "./serialization.js";
+
+export { COMFORT_BASELINE } from "./wellbeing.js";

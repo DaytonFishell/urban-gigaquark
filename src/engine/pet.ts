@@ -3,6 +3,8 @@
  * All functions are pure and side-effect free.
  */
 
+import { normalizeWellbeing, COMFORT_BASELINE } from "./wellbeing.js";
+
 import type {
   Pet,
   PetConfig,
@@ -176,13 +178,6 @@ const ACHIEVEMENT_DEFINITIONS: Array<{
     check: (pet) => pet.experience >= 500,
   },
   {
-    id: "never_sick",
-    label: "Never Got Sick",
-    check: (pet) =>
-      pet.lifeStage === LifeStage.Elder &&
-      !pet.extended?.hasEverBeenSick,
-  },
-  {
     id: "social_butterfly",
     label: "Social Butterfly",
     check: (pet) => pet.timesFed + pet.timesCleaned + pet.timesPlayed >= 200,
@@ -288,48 +283,18 @@ function clamp(value: number, min: number, max: number): number {
  * Determines pet mood based on current stats.
  */
 function calculateMood(pet: Pet): PetMood {
-  if (pet.isSick || pet.health < 30) {
-    return PetMood.Sick;
-  }
-
-  const avgStat = (pet.hunger + pet.happiness + pet.cleanliness + pet.energy) / 4;
-
-  if (avgStat >= 70) {
-    return PetMood.Happy;
-  } else if (avgStat >= 40) {
-    return PetMood.Neutral;
-  } else if (avgStat >= 20) {
-    return PetMood.Sad;
-  } else {
-    return PetMood.Angry;
-  }
+  return pet.happiness >= 70 ? PetMood.Happy : PetMood.Neutral;
 }
 
-/**
- * Determines life stage based on age AND accumulated experience (care quality).
- * A pet must reach both the minimum age threshold AND the minimum XP threshold
- * for its current stage before it can evolve to the next one.
- */
-function calculateLifeStage(
-  ageMinutes: number,
-  experience: number,
-  config: PetConfig
-): LifeStage {
+/** Growth follows age, without a care-quality or attendance requirement. */
+function calculateLifeStage(ageMinutes: number, config: PetConfig): LifeStage {
   const s = config.minutesPerStage;
-  const x = config.experiencePerStage;
-
-  // Egg and Baby are purely age-gated (no XP requirement)
-  if (ageMinutes < s * 0.1) return LifeStage.Egg;
-  if (ageMinutes < s * 0.5) return LifeStage.Baby;
-
-  // Beyond Baby: both age and XP thresholds must be satisfied
-  if (ageMinutes >= s * 8 && experience >= x * 4) return LifeStage.Elder;
-  if (ageMinutes >= s * 3 && experience >= x * 3) return LifeStage.Adult;
-  if (ageMinutes >= s * 1.5 && experience >= x * 2) return LifeStage.Teen;
-  if (ageMinutes >= s * 0.5 && experience >= x) return LifeStage.Child;
-
-  // Age threshold reached but XP is still too low — stay at Baby
-  return LifeStage.Baby;
+  if (ageMinutes >= s * 8) return LifeStage.Elder;
+  if (ageMinutes >= s * 3) return LifeStage.Adult;
+  if (ageMinutes >= s * 1.5) return LifeStage.Teen;
+  if (ageMinutes >= s * 0.5) return LifeStage.Child;
+  if (ageMinutes >= s * 0.1) return LifeStage.Baby;
+  return LifeStage.Egg;
 }
 
 /**
@@ -361,7 +326,7 @@ export function tickPet(
 /**
  * Simulates the passage of time for a pet and returns both the updated pet
  * and a list of notable events that occurred during the tick (evolution,
- * sickness, death, achievements, etc.).
+ * achievements, and waking).
  *
  * @param pet - The current pet state
  * @param dtMinutes - Time elapsed in minutes
@@ -375,10 +340,8 @@ export function tickPetWithEvents(
 ): { pet: Pet; events: PetEvent[] } {
   const events: PetEvent[] = [];
 
-  // Dead pets do not advance further
-  if (pet.isDead) {
-    return { pet, events };
-  }
+  pet = normalizeWellbeing(pet);
+  delete pet.signature;
 
   if (!Number.isFinite(dtMinutes)) {
     throw new Error("Elapsed minutes must be finite.");
@@ -403,7 +366,7 @@ export function tickPetWithEvents(
   let awakeDt = dt;
   if (pet.isSleeping) {
     const sleepDt = Math.min(dt, Math.max(0, 100 - pet.energy) * config.energyRecoveryRate);
-    updated.energy = clamp(pet.energy + sleepDt / config.energyRecoveryRate, 0, 100);
+    updated.energy = clamp(pet.energy + sleepDt / config.energyRecoveryRate, COMFORT_BASELINE, 100);
     awakeDt = dt - sleepDt;
     if (updated.energy >= 100) {
       updated.isSleeping = false;
@@ -417,7 +380,7 @@ export function tickPetWithEvents(
         (awakeDt / config.hungerDecayRate) *
           speciesMult.hunger *
           personalityMod.hungerDecayMult,
-      0,
+      COMFORT_BASELINE,
       100
     );
 
@@ -426,7 +389,7 @@ export function tickPetWithEvents(
         (awakeDt / config.happinessDecayRate) *
           speciesMult.happiness *
           personalityMod.happinessDecayMult,
-      0,
+      COMFORT_BASELINE,
       100
     );
 
@@ -435,16 +398,12 @@ export function tickPetWithEvents(
         (awakeDt / config.energyDecayRate) *
           speciesMult.energy *
           personalityMod.energyDecayMult,
-      0,
+      COMFORT_BASELINE,
       100
     );
 
-    // Passive XP gain while awake and in reasonably good health
-    const avgStats =
-      (updated.hunger + updated.happiness + updated.cleanliness + updated.energy) / 4;
-    if (avgStats > 50 && !updated.isSick) {
-      updated.experience += awakeDt * 0.02;
-    }
+    // Time together and time away both contribute; no care-quality gate.
+    updated.experience += awakeDt * 0.02;
   }
 
   // Cleanliness always decreases (species-specific rate)
@@ -453,54 +412,18 @@ export function tickPetWithEvents(
       (dt / config.cleanlinessDecayRate) *
         speciesMult.cleanliness *
         personalityMod.cleanlinessDecayMult,
-    0,
+    COMFORT_BASELINE,
     100
   );
 
-  // Health is affected by poor stats
-  const wasSick = pet.isSick;
-  if (updated.hunger < 20 || updated.cleanliness < 20) {
-    updated.health = clamp(updated.health - dt * 0.5, 0, 100);
-    updated.isSick = updated.health < 50;
-  } else if (updated.health < 100 && !updated.isSick) {
-    updated.health = clamp(updated.health + dt * 0.1, 0, 100);
-  }
+  // Health is stable. Time away never creates illness, death, or urgent warnings.
+  updated.health = 100;
+  updated.isSick = false;
+  updated.isDead = false;
 
-  // Track whether the pet has ever been sick (for the "Never Got Sick" achievement)
-  if (updated.isSick) {
-    updated.extended.hasEverBeenSick = true;
-  }
-
-  // Emit sick/recovered events
-  if (!wasSick && updated.isSick) {
-    events.push({ type: "becameSick" });
-  } else if (wasSick && !updated.isSick) {
-    events.push({ type: "recovered" });
-  }
-
-  // Emit low-stat warnings
-  const statKeys = ["hunger", "happiness", "cleanliness", "health", "energy"] as const;
-  for (const stat of statKeys) {
-    if (updated[stat] < 20) {
-      events.push({ type: "lowStat", payload: { stat, value: updated[stat] } });
-    }
-  }
-
-  // Auto-sleep if energy is very low
-  if (updated.energy < 10 && !updated.isSleeping) {
-    updated.isSleeping = true;
-  }
-
-  // Handle pet death
-  if (updated.health <= 0) {
-    updated.isDead = true;
-    updated.health = 0;
-    events.push({ type: "died" });
-  }
-
-  // Update life stage (care-quality-based: requires both age and XP)
+  // Growth never requires a care schedule.
   const previousStage = pet.lifeStage;
-  const nextStage = calculateLifeStage(updated.ageMinutes, updated.experience, config);
+  const nextStage = calculateLifeStage(updated.ageMinutes, config);
   const stages = Object.values(LifeStage);
   if (stages.indexOf(nextStage) > stages.indexOf(previousStage)) {
     updated.lifeStage = nextStage;
@@ -521,6 +444,7 @@ export function tickPetWithEvents(
 
   // Update timestamp
   updated.lastUpdated = new Date().toISOString();
+  delete updated.signature;
 
   return { pet: updated, events };
 }
@@ -532,7 +456,8 @@ export function tickPetWithEvents(
  * @returns New pet state with updated stats
  */
 export function feedPet(pet: Pet, amount: number = 30): Pet {
-  if (pet.isDead) return pet;
+  pet = normalizeWellbeing(pet);
+  delete pet.signature;
   validateAmount(amount, "amount");
 
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
@@ -541,8 +466,8 @@ export function feedPet(pet: Pet, amount: number = 30): Pet {
 
   const updatedPet = {
     ...pet,
-    hunger: clamp(pet.hunger + hungerGain, 0, 100),
-    happiness: clamp(pet.happiness + happinessGain, 0, 100),
+    hunger: clamp(pet.hunger + hungerGain, COMFORT_BASELINE, 100),
+    happiness: clamp(pet.happiness + happinessGain, COMFORT_BASELINE, 100),
     timesFed: pet.timesFed + 1,
     experience: pet.experience + 2,
     lastUpdated: new Date().toISOString(),
@@ -563,7 +488,8 @@ export function feedPet(pet: Pet, amount: number = 30): Pet {
  * @returns New pet state with updated stats
  */
 export function cleanPet(pet: Pet, amount: number = 40): Pet {
-  if (pet.isDead) return pet;
+  pet = normalizeWellbeing(pet);
+  delete pet.signature;
   validateAmount(amount, "amount");
 
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
@@ -572,8 +498,8 @@ export function cleanPet(pet: Pet, amount: number = 40): Pet {
 
   const updatedPet = {
     ...pet,
-    cleanliness: clamp(pet.cleanliness + cleanlinessGain, 0, 100),
-    happiness: clamp(pet.happiness + happinessGain, 0, 100),
+    cleanliness: clamp(pet.cleanliness + cleanlinessGain, COMFORT_BASELINE, 100),
+    happiness: clamp(pet.happiness + happinessGain, COMFORT_BASELINE, 100),
     timesCleaned: pet.timesCleaned + 1,
     experience: pet.experience + 2,
     lastUpdated: new Date().toISOString(),
@@ -594,7 +520,8 @@ export function cleanPet(pet: Pet, amount: number = 40): Pet {
  * @returns New pet state with updated stats
  */
 export function playWithPet(pet: Pet, duration: number = 1): Pet {
-  if (pet.isDead) return pet;
+  pet = normalizeWellbeing(pet);
+  delete pet.signature;
   validateAmount(duration, "duration");
 
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
@@ -603,8 +530,8 @@ export function playWithPet(pet: Pet, duration: number = 1): Pet {
 
   const updatedPet = {
     ...pet,
-    happiness: clamp(pet.happiness + happinessGain, 0, 100),
-    energy: clamp(pet.energy - energyCost, 0, 100),
+    happiness: clamp(pet.happiness + happinessGain, COMFORT_BASELINE, 100),
+    energy: clamp(pet.energy - energyCost, COMFORT_BASELINE, 100),
     timesPlayed: pet.timesPlayed + 1,
     experience: pet.experience + 5 * duration,
     lastUpdated: new Date().toISOString(),
@@ -631,7 +558,8 @@ export function playWithPet(pet: Pet, duration: number = 1): Pet {
  * @returns New pet state with updated stats
  */
 export function performActivity(pet: Pet, activity: ActivityType): Pet {
-  if (pet.isDead) return pet;
+  pet = normalizeWellbeing(pet);
+  delete pet.signature;
 
   const bonus = getPersonalityModifiers(pet).actionBonusMult;
   let updatedPet: Pet;
@@ -640,8 +568,8 @@ export function performActivity(pet: Pet, activity: ActivityType): Pet {
     case ActivityType.Fetch:
       updatedPet = {
         ...pet,
-        happiness: clamp(pet.happiness + 25 * bonus, 0, 100),
-        energy: clamp(pet.energy - 15, 0, 100),
+        happiness: clamp(pet.happiness + 25 * bonus, COMFORT_BASELINE, 100),
+        energy: clamp(pet.energy - 15, COMFORT_BASELINE, 100),
         timesPlayed: pet.timesPlayed + 1,
         experience: pet.experience + 5,
         lastUpdated: new Date().toISOString(),
@@ -651,8 +579,8 @@ export function performActivity(pet: Pet, activity: ActivityType): Pet {
     case ActivityType.Puzzle:
       updatedPet = {
         ...pet,
-        happiness: clamp(pet.happiness + 15 * bonus, 0, 100),
-        energy: clamp(pet.energy - 25, 0, 100),
+        happiness: clamp(pet.happiness + 15 * bonus, COMFORT_BASELINE, 100),
+        energy: clamp(pet.energy - 25, COMFORT_BASELINE, 100),
         timesPlayed: pet.timesPlayed + 1,
         experience: pet.experience + 12,
         lastUpdated: new Date().toISOString(),
@@ -662,8 +590,8 @@ export function performActivity(pet: Pet, activity: ActivityType): Pet {
     case ActivityType.Nap:
       updatedPet = {
         ...pet,
-        energy: clamp(pet.energy + 30, 0, 100),
-        hunger: clamp(pet.hunger - 5, 0, 100),
+        energy: clamp(pet.energy + 30, COMFORT_BASELINE, 100),
+        hunger: clamp(pet.hunger - 5, COMFORT_BASELINE, 100),
         isSleeping: false,
         lastUpdated: new Date().toISOString(),
       };
@@ -672,7 +600,7 @@ export function performActivity(pet: Pet, activity: ActivityType): Pet {
     case ActivityType.Training:
       updatedPet = {
         ...pet,
-        energy: clamp(pet.energy - 30, 0, 100),
+        energy: clamp(pet.energy - 30, COMFORT_BASELINE, 100),
         timesPlayed: pet.timesPlayed + 1,
         experience: pet.experience + 20,
         lastUpdated: new Date().toISOString(),
@@ -694,21 +622,24 @@ export function performActivity(pet: Pet, activity: ActivityType): Pet {
 /**
  * Simulates a social interaction between two pets.
  * Both pets gain happiness and XP; the amount depends on mood compatibility.
- * An angry or sick pet may reduce the other's happiness slightly.
+ * Every interaction is welcoming; neither pet can lower the other's happiness.
  *
  * @param petA - First pet
  * @param petB - Second pet
  * @returns Updated states for both pets as [newPetA, newPetB]
  */
 export function interactPets(petA: Pet, petB: Pet): [Pet, Pet] {
-  if (petA.isDead || petB.isDead) return [petA, petB];
+  petA = normalizeWellbeing(petA);
+  petB = normalizeWellbeing(petB);
+  delete petA.signature;
+  delete petB.signature;
 
   const bonusA = getPersonalityModifiers(petA).actionBonusMult;
   const bonusB = getPersonalityModifiers(petB).actionBonusMult;
 
-  // Compatibility: happy/neutral pets boost each other; sick/angry pets drag each other down
-  const moodScoreA = petA.mood === PetMood.Happy ? 1 : petA.mood === PetMood.Neutral ? 0.5 : -0.5;
-  const moodScoreB = petB.mood === PetMood.Happy ? 1 : petB.mood === PetMood.Neutral ? 0.5 : -0.5;
+  // A happy friend gives a little extra boost; every visit is positive.
+  const moodScoreA = petA.mood === PetMood.Happy ? 1 : 0.5;
+  const moodScoreB = petB.mood === PetMood.Happy ? 1 : 0.5;
 
   const happinessChangeA = 10 * bonusA * moodScoreB;
   const happinessChangeB = 10 * bonusB * moodScoreA;
@@ -716,7 +647,7 @@ export function interactPets(petA: Pet, petB: Pet): [Pet, Pet] {
 
   const updatedA = {
     ...petA,
-    happiness: clamp(petA.happiness + happinessChangeA, 0, 100),
+    happiness: clamp(petA.happiness + happinessChangeA, COMFORT_BASELINE, 100),
     experience: petA.experience + xpGain,
     timesPlayed: petA.timesPlayed + 1,
     lastUpdated: new Date().toISOString(),
@@ -724,7 +655,7 @@ export function interactPets(petA: Pet, petB: Pet): [Pet, Pet] {
 
   const updatedB = {
     ...petB,
-    happiness: clamp(petB.happiness + happinessChangeB, 0, 100),
+    happiness: clamp(petB.happiness + happinessChangeB, COMFORT_BASELINE, 100),
     experience: petB.experience + xpGain,
     timesPlayed: petB.timesPlayed + 1,
     lastUpdated: new Date().toISOString(),
@@ -746,7 +677,8 @@ export function interactPets(petA: Pet, petB: Pet): [Pet, Pet] {
  * @returns New pet state
  */
 export function toggleSleep(pet: Pet, shouldSleep: boolean): Pet {
-  if (pet.isDead) return pet;
+  pet = normalizeWellbeing(pet);
+  delete pet.signature;
 
   return {
     ...pet,
@@ -756,24 +688,15 @@ export function toggleSleep(pet: Pet, shouldSleep: boolean): Pet {
 }
 
 /**
- * Heals the pet, restoring health and removing sickness.
- * @param pet - Current pet state
- * @param amount - Amount to heal (default: 50)
- * @returns New pet state
+ * Compatibility wellness check. Pets are always healthy; no treatment is needed.
+ * @deprecated Use ordinary optional care or activities instead.
  */
 export function healPet(pet: Pet, amount: number = 50): Pet {
-  if (pet.isDead) return pet;
   validateAmount(amount, "amount");
-
-  const newHealth = clamp(pet.health + amount, 0, 100);
-
-  return {
-    ...pet,
-    health: newHealth,
-    isSick: newHealth < 50,
-    lastUpdated: new Date().toISOString(),
-    mood: calculateMood({ ...pet, health: newHealth }),
-  };
+  const updated = normalizeWellbeing(pet);
+  updated.lastUpdated = new Date().toISOString();
+  delete updated.signature;
+  return updated;
 }
 
 /**
@@ -783,7 +706,8 @@ export function healPet(pet: Pet, amount: number = 50): Pet {
  * @returns New pet state
  */
 export function movePet(pet: Pet, location: PetLocation): Pet {
-  if (pet.isDead) return pet;
+  pet = normalizeWellbeing(pet);
+  delete pet.signature;
 
   return {
     ...pet,

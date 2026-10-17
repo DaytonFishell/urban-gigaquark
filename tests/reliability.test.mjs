@@ -10,7 +10,7 @@ test('creation validates runtime names and species', () => {
   for (const species of ['', 'wolf', null, 42]) assert.throws(() => e.createPet('Pet', species));
 });
 
-test('actions validate amounts, clamp stats, preserve inputs, and honor death no-ops', () => {
+test('actions validate amounts, preserve inputs, and restore legacy wellbeing', () => {
   for (const action of [e.feedPet, e.cleanPet, e.playWithPet, e.healPet]) {
     const pet = { ...make(), health: 20, isSick: true };
     const original = structuredClone(pet);
@@ -19,7 +19,8 @@ test('actions validate amounts, clamp stats, preserve inputs, and honor death no
     for (const stat of ['hunger', 'happiness', 'cleanliness', 'health', 'energy']) assert.ok(result[stat] >= 0 && result[stat] <= 100);
     assert.deepEqual(pet, original);
     const dead = { ...pet, isDead: true };
-    assert.equal(action(dead, NaN), dead);
+    assert.throws(() => action(dead, NaN), /finite and nonnegative/);
+    assert.equal(action(dead).isDead, false);
   }
   const pet = { ...make(), hunger: 10, cleanliness: 10, happiness: 10, health: 10, isSick: true };
   assert.ok(e.feedPet(pet).hunger > 10);
@@ -39,18 +40,18 @@ test('tick validates configuration and bounds elapsed time', () => {
   assert.equal(e.tickPet(pet, 100, { ...config, maxDtMinutes: 0 }).ageMinutes, 0);
   assert.equal(e.tickPet(pet, 10000, { ...config, maxDtMinutes: 3 }).ageMinutes, 3);
   const result = e.tickPet({ ...pet, hunger: 0, happiness: 0, cleanliness: 0, health: 0, energy: 0 }, 1);
-  assert.equal(result.isDead, true);
+  assert.equal(result.isDead, false);
   for (const stat of ['hunger', 'happiness', 'cleanliness', 'health', 'energy']) assert.ok(Number.isFinite(result[stat]) && result[stat] >= 0);
-  assert.equal(e.tickPet({ ...pet, ageMinutes: Number.MAX_SAFE_INTEGER }, 1).lifeStage, e.LifeStage.Baby);
+  assert.equal(e.tickPet({ ...pet, ageMinutes: Number.MAX_SAFE_INTEGER }, 1).lifeStage, e.LifeStage.Elder);
 });
 
-test('achievements and death events occur once', () => {
+test('achievements occur once and time never emits adverse events', () => {
   const pet = { ...make(), timesFed: 99 };
   const fed = e.feedPet(pet);
   assert.ok(fed.achievements.includes('fed_100'));
   assert.equal(e.feedPet(fed).achievements.filter(id => id === 'fed_100').length, 1);
   const dying = e.tickPetWithEvents({ ...make(), health: 0, hunger: 0 }, 1);
-  assert.equal(dying.events.filter(event => event.type === 'died').length, 1);
+  assert.equal(dying.events.some(event => ['died', 'becameSick', 'lowStat'].includes(event.type)), false);
   assert.deepEqual(e.tickPetWithEvents(dying.pet, 10).events, []);
 });
 
@@ -124,7 +125,7 @@ test('repeated scans upsert one pet without repeated arrival or revision changes
   assert.equal(pets.get(incoming.id).meta.revision, 1);
 });
 
-test('loadAndTick uses supplied clock once, caps gaps, and preserves future/dead saves', () => {
+test('loadAndTick uses supplied clock once, caps gaps, preserves future timestamps and restores legacy saves', () => {
   const pet = saved();
   const now = '2026-01-01T00:10:00.000Z';
   const loaded = e.loadAndTick(e.serializePet(pet), { now });
@@ -137,7 +138,10 @@ test('loadAndTick uses supplied clock once, caps gaps, and preserves future/dead
   assert.equal(capped.lastUpdated, now);
   for (const clock of [pet.lastUpdated, '2025-12-31T23:00:00Z']) assert.equal(e.loadAndTick(e.serializePet(pet), { now: clock }).data.lastUpdated, pet.lastUpdated);
   const dead = { ...pet, isDead: true, health: 0 };
-  assert.deepEqual(e.loadAndTick(e.serializePet(dead), { now }).data, e.normalizePet(dead));
+  const restored = e.loadAndTick(JSON.stringify(dead), { now }).data;
+  assert.equal(restored.isDead, false);
+  assert.equal(restored.health, 100);
+  assert.equal(restored.ageMinutes, 10);
   assert.equal(e.loadAndTick('{}', { now }).success, false);
   assert.equal(e.loadAndTick(e.serializePet(pet), { now: 'bad' }).success, false);
   assert.equal(e.loadAndTick(e.serializePet(pet), { now, config: { ...config, hungerDecayRate: 0 } }).success, false);
@@ -146,8 +150,8 @@ test('loadAndTick uses supplied clock once, caps gaps, and preserves future/dead
   assert.equal(zeroCap.lastUpdated, now);
 });
 
-test('species, personalities, activities and care-gated evolution retain existing behavior', () => {
-  const pet = make();
+test('species and personalities shape optional bonuses while growth has no care gate', () => {
+  const pet = { ...make(), hunger: 100 };
   const dog = e.tickPet({ ...pet, species: e.PetSpecies.Dog }, 10);
   const lizard = e.tickPet({ ...pet, species: e.PetSpecies.Lizard }, 10);
   assert.ok(dog.hunger < lizard.hunger);
@@ -156,17 +160,17 @@ test('species, personalities, activities and care-gated evolution retain existin
   assert.ok(energetic.energy < lazy.energy);
   const original = structuredClone(pet);
   for (const activity of Object.values(e.ActivityType)) {
-    const result = e.performActivity({ ...pet, energy: 40 }, activity);
+    const result = e.performActivity({ ...pet, energy: 80 }, activity);
     assert.ok(result.experience >= pet.experience);
-    if (activity === e.ActivityType.Nap) assert.ok(result.energy > 40);
-    else assert.ok(result.energy < 40);
+    if (activity === e.ActivityType.Nap) assert.ok(result.energy > 80);
+    else assert.ok(result.energy < 80);
   }
   assert.deepEqual(pet, original);
   const old = { ...pet, ageMinutes: 20000, experience: 0 };
-  assert.equal(e.tickPet(old, 0).lifeStage, e.LifeStage.Baby);
+  assert.equal(e.tickPet(old, 0).lifeStage, e.LifeStage.Elder);
   const elder = e.tickPetWithEvents({ ...old, experience: 10000 }, 0);
   assert.equal(elder.pet.lifeStage, e.LifeStage.Elder);
   assert.ok(elder.pet.achievements.includes('elder'));
-  assert.ok(elder.pet.achievements.includes('never_sick'));
+  assert.equal(elder.pet.achievements.includes('never_sick'), false);
   assert.ok(elder.events.some(event => event.type === 'evolved'));
 });

@@ -1,7 +1,7 @@
 {
   "name": "urban-gigaquark",
   "version": "1.0.0",
-  "description": "A platform-agnostic virtual pet engine with offline-first sync capabilities",
+  "description": "A relaxing, guilt-free virtual pet engine with safe offline companionship",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -10,8 +10,8 @@
     "test": "npm run build && node --test tests/*.test.mjs",
     "watch": "tsc --watch",
     "clean": "rm -rf dist",
-    "simulate": "pnpm run build && node dist/tools/simulate.js",
-    "verify": "pnpm run build && node dist/tools/verify.js"
+    "simulate": "npm run build && node dist/tools/simulate.js",
+    "verify": "npm run build && node dist/tools/verify.js"
   },
   "keywords": [
     "pet",

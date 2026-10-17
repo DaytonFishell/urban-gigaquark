@@ -355,6 +355,7 @@ export function recordPetArrival(
   server: ServerIdentity,
   timestamp: string = new Date().toISOString()
 ): Pet {
+  pet = normalizePet(pet);
   const entry: TravelEntry = {
     serverId: server.id,
     serverName: server.name,
@@ -388,6 +389,7 @@ export function recordPetDeparture(
   server: ServerIdentity,
   timestamp: string = new Date().toISOString()
 ): Pet {
+  pet = normalizePet(pet);
   const travelHistory = [...pet.travelHistory];
   for (let i = travelHistory.length - 1; i >= 0; i -= 1) {
     const entry = travelHistory[i];
@@ -435,6 +437,8 @@ export function recordPetDeparture(
  */
 export function mergePets(localPet: Pet, incomingPet: Pet): Pet {
   if (localPet.id !== incomingPet.id) throw new Error("Cannot merge pets with different IDs.");
+  localPet = normalizePet(localPet);
+  incomingPet = normalizePet(incomingPet);
   if (incomingPet.meta.revision > localPet.meta.revision) {
     return normalizePet(incomingPet);
   }
@@ -633,17 +637,14 @@ export function importPet(
     throw new Error("Cannot import against a stored pet with a different ID.");
   }
   const sourceId = options.sourceId ?? server.id;
-  let pet = normalizePet(incomingPet, incomingPet.engineVersion ?? server.engineVersion);
-
-  let tampered = pet.tampered ?? false;
-  if (options.signatureSecret && pet.signature) {
-    const valid = verifyPetSignature(pet, options.signatureSecret);
-    tampered = !valid;
-    pet = {
-      ...pet,
-      tampered,
-    };
+  let tampered = incomingPet.tampered ?? false;
+  if (options.signatureSecret && incomingPet.signature) {
+    tampered = !verifyPetSignature(incomingPet, options.signatureSecret);
   }
+  let pet = normalizePet(incomingPet, incomingPet.engineVersion ?? server.engineVersion);
+  pet = { ...pet, tampered };
+
+  if (options.storedPet) options = { ...options, storedPet: normalizePet(options.storedPet) };
 
   if (pet.engineVersion !== server.engineVersion) {
     const translator = getVersionTranslator(pet.engineVersion, server.engineVersion);
