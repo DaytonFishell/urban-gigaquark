@@ -669,8 +669,8 @@ export function interactPets(petA: Pet, petB: Pet): [Pet, Pet] {
   const moodScoreA = petA.mood === PetMood.Happy ? 1 : petA.mood === PetMood.Neutral ? 0.5 : -0.5;
   const moodScoreB = petB.mood === PetMood.Happy ? 1 : petB.mood === PetMood.Neutral ? 0.5 : -0.5;
 
-  const happinessChangeA = 10 * bonusA * (1 + moodScoreB);
-  const happinessChangeB = 10 * bonusB * (1 + moodScoreA);
+  const happinessChangeA = 10 * bonusA * moodScoreB;
+  const happinessChangeB = 10 * bonusB * moodScoreA;
   const xpGain = 3;
 
   const updatedA = {
