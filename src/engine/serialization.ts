@@ -11,7 +11,7 @@ import type {
   PetMeta,
 } from "./types.js";
 import { ENGINE_VERSION } from "./types.js";
-import { PetSpecies, PetLocation, PetMood, LifeStage } from "./types.js";
+import { PetSpecies, PetLocation, PetMood, LifeStage, PetPersonality } from "./types.js";
 import { isRecord } from "./utils.js";
 
 /**
@@ -147,6 +147,17 @@ function validatePetStructure(obj: unknown): obj is Pet {
     return false;
   }
 
+  if (
+    pet.personality !== undefined &&
+    !isValidEnum(pet.personality, PetPersonality)
+  ) {
+    return false;
+  }
+
+  if (pet.isDead !== undefined && typeof pet.isDead !== "boolean") {
+    return false;
+  }
+
   return true;
 }
 
@@ -169,6 +180,7 @@ export function normalizePet(
     engineVersion: pet.engineVersion ?? engineVersion,
     extended: isRecord(pet.extended) ? { ...(pet.extended as ExtendedData) } : {},
     tampered: pet.tampered ?? false,
+    isDead: pet.isDead ?? false,
   };
 
   if (pet.signature !== undefined) {
@@ -268,6 +280,7 @@ export function clonePet(pet: Pet): Pet {
     createdAt: pet.createdAt,
     isSick: pet.isSick,
     isSleeping: pet.isSleeping,
+    isDead: pet.isDead ?? false,
     experience: pet.experience,
     timesFed: pet.timesFed,
     timesCleaned: pet.timesCleaned,
@@ -278,6 +291,10 @@ export function clonePet(pet: Pet): Pet {
     engineVersion: pet.engineVersion,
     extended: pet.extended,
   };
+
+  if (pet.personality !== undefined) {
+    cloned.personality = pet.personality;
+  }
 
   if (pet.signature !== undefined) {
     cloned.signature = pet.signature;
