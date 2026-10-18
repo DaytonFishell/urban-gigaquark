@@ -479,10 +479,7 @@ export function mergePets(localPet: Pet, incomingPet: Pet): Pet {
     achievements: mergedAchievements,
     extended: mergedExtended,
     travelHistory: mergedTravelHistory,
-    meta: {
-      revision: Math.max(primary.meta.revision, secondary.meta.revision) + 1,
-      lastSourceId: "merge",
-    },
+    meta: bumpRevision(primary.meta, "merge"),
     tampered: Boolean(primary.tampered || secondary.tampered),
   };
 

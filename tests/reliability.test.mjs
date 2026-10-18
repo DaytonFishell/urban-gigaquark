@@ -104,6 +104,13 @@ test('sync preserves revision policy and documents local winner on exact ties', 
   assert.ok(merged.achievements.includes('remote'));
   assert.equal(merged.meta.revision, 1);
   assert.equal(merged.signature, undefined);
+  const maxRevisionPet = { ...pet, meta: { ...pet.meta, revision: Number.MAX_SAFE_INTEGER } };
+  const maxRevisionConflict = { ...maxRevisionPet, name: 'Remote' };
+  const maxRevisionMerged = e.mergePets(maxRevisionPet, maxRevisionConflict);
+  assert.equal(maxRevisionMerged.meta.revision, Number.MAX_SAFE_INTEGER);
+  assert.equal(maxRevisionMerged.meta.lastSourceId, 'merge');
+  const older = { ...maxRevisionMerged, name: 'Older', meta: { ...maxRevisionMerged.meta, revision: Number.MAX_SAFE_INTEGER - 1 } };
+  assert.equal(e.mergePets(maxRevisionMerged, older).name, maxRevisionMerged.name);
   assert.equal(e.importPet(conflicting, server, { storedPet: pet }).merged, true);
   const other = { ...pet, id: 'other' };
   assert.throws(() => e.mergePets(pet, other), /different ID/);
