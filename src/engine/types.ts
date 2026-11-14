@@ -30,9 +30,6 @@ export enum PetSpecies {
 export enum PetMood {
   Happy = "happy",
   Neutral = "neutral",
-  Sad = "sad",
-  Angry = "angry",
-  Sick = "sick",
 }
 
 /**
@@ -72,11 +69,7 @@ export enum ActivityType {
  */
 export type PetEventType =
   | "evolved"
-  | "died"
-  | "becameSick"
-  | "recovered"
   | "achievementUnlocked"
-  | "lowStat"
   | "autoWoke";
 
 /**
@@ -122,19 +115,19 @@ export interface Pet {
   /** Age in minutes since birth */
   ageMinutes: number;
 
-  /** Hunger level (0-100, 0 = starving, 100 = full) */
+  /** Hunger level (0-100, 50 = content, 100 = full; legacy 0-49 loads as 50) */
   hunger: number;
 
-  /** Happiness level (0-100, 0 = miserable, 100 = ecstatic) */
+  /** Happiness level (0-100, 50 = neutral, 100 = delighted) */
   happiness: number;
 
-  /** Cleanliness level (0-100, 0 = filthy, 100 = pristine) */
+  /** Cleanliness level (0-100, 50 = comfortable, 100 = freshly groomed) */
   cleanliness: number;
 
-  /** Health level (0-100, 0 = critical, 100 = perfect health) */
+  /** Compatibility field: always 100; pets do not become ill */
   health: number;
 
-  /** Energy level (0-100, 0 = exhausted, 100 = fully energized) */
+  /** Energy level (0-100, 50 = relaxed, 100 = fully energized) */
   energy: number;
 
   /** Current mood, derived from stats */
@@ -146,7 +139,7 @@ export interface Pet {
   /** Timestamp when pet was created (ISO 8601 string) */
   createdAt: string;
 
-  /** Whether the pet is currently sick */
+  /** @deprecated Compatibility field; always false. Pets do not become sick. */
   isSick: boolean;
 
   /** Whether the pet is sleeping */
@@ -167,7 +160,7 @@ export interface Pet {
   /** Personality trait that modifies decay rates and action bonuses */
   personality?: PetPersonality;
 
-  /** Whether the pet has died (health reached 0) */
+  /** @deprecated Compatibility field; always false. Pets never die. */
   isDead?: boolean;
 
   /** Achievements unlocked by the pet */
@@ -236,7 +229,7 @@ export interface OperationResult<T> {
 }
 
 /**
- * Configuration for pet stats decay rates and thresholds.
+ * Configuration for optional bonus fading, rest, and age-based growth.
  */
 export interface PetConfig {
   /** Minutes per hunger point decrease */
@@ -254,7 +247,7 @@ export interface PetConfig {
   /** Minutes per energy point increase when sleeping */
   energyRecoveryRate: number;
 
-  /** Experience points required for evolution to next stage */
+  /** @deprecated Retained for config compatibility; growth is age-based, independent of XP */
   experiencePerStage: number;
 
   /** Minutes required for each life stage */
@@ -263,7 +256,7 @@ export interface PetConfig {
   /**
    * Maximum allowed dtMinutes per tick call.
    * Prevents unrealistically large time jumps (e.g. months offline)
-   * from instantly flooring stats. Defaults to 10080 (one week).
+   * from advancing too far at once. Comfort always has a safe floor. Defaults to 10080 (one week).
    */
   maxDtMinutes?: number;
 }
@@ -277,13 +270,13 @@ export const DEFAULT_PET_CONFIG: PetConfig = {
   cleanlinessDecayRate: 10, // Loses 1 cleanliness every 10 minutes
   energyDecayRate: 3, // Loses 1 energy every 3 minutes when awake
   energyRecoveryRate: 1, // Gains 1 energy every minute when sleeping
-  experiencePerStage: 100, // 100 XP needed to evolve
+  experiencePerStage: 100, // Legacy compatibility value; growth no longer requires XP
   minutesPerStage: 1440, // 24 hours per life stage
   maxDtMinutes: 10080, // Cap time-jump at 1 week
 };
 
 /**
- * Easy-mode preset: stats decay at half the default speed, making pet care more forgiving.
+ * Easy-mode preset: stats decay at half the default speed, with longer-lasting optional care bonuses. All presets remain relaxing.
  * (Higher rate values = more minutes per stat point lost = slower decay.)
  */
 export const EASY_MODE: PetConfig = {
@@ -292,7 +285,7 @@ export const EASY_MODE: PetConfig = {
   cleanlinessDecayRate: 20,  // Loses 1 cleanliness every 20 min (2× slower)
   energyDecayRate: 6,        // Loses 1 energy every 6 min (2× slower)
   energyRecoveryRate: 2,     // Gains 1 energy every 2 min when sleeping (2× slower recovery)
-  experiencePerStage: 50,    // Requires less XP per evolution stage
+  experiencePerStage: 50,    // Legacy compatibility value
   minutesPerStage: 1440,
   maxDtMinutes: 10080,
 };
@@ -303,7 +296,7 @@ export const EASY_MODE: PetConfig = {
 export const NORMAL_MODE: PetConfig = { ...DEFAULT_PET_CONFIG };
 
 /**
- * Hard-mode preset: stats decay at double the default speed, making pet care more demanding.
+ * Hard-mode preset: stats decay at double the default speed, with shorter-lived optional care bonuses. It cannot enable punitive states.
  * (Lower rate values = fewer minutes per stat point lost = faster decay.)
  */
 export const HARD_MODE: PetConfig = {
@@ -312,7 +305,7 @@ export const HARD_MODE: PetConfig = {
   cleanlinessDecayRate: 5,   // Loses 1 cleanliness every 5 min (2× faster)
   energyDecayRate: 1.5,      // Loses 1 energy every 1.5 min (2× faster)
   energyRecoveryRate: 0.5,   // Gains 1 energy every 0.5 min when sleeping (2× faster recovery)
-  experiencePerStage: 200,   // Requires more XP per evolution stage
+  experiencePerStage: 200,   // Legacy compatibility value
   minutesPerStage: 1440,
   maxDtMinutes: 10080,
 };

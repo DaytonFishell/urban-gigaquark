@@ -9,7 +9,10 @@ import type {
   TravelEntry,
   ExtendedData,
   PetMeta,
+  PetConfig,
 } from "./types.js";
+import { normalizeWellbeing } from "./wellbeing.js";
+import { tickPet } from "./pet.js";
 import { ENGINE_VERSION } from "./types.js";
 import { PetSpecies, PetLocation, PetMood, LifeStage, PetPersonality } from "./types.js";
 import { isRecord } from "./utils.js";
@@ -24,6 +27,14 @@ function isValidEnum<T extends Record<string, string>>(
   return Object.values(enumObj).includes(value as string);
 }
 
+function nonempty(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function timestamp(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "string");
 }
@@ -33,7 +44,7 @@ function isTravelEntry(value: unknown): value is TravelEntry {
     return false;
   }
 
-  if (typeof value.serverId !== "string" || typeof value.arrivalTimestamp !== "string") {
+  if (!nonempty(value.serverId) || !timestamp(value.arrivalTimestamp)) {
     return false;
   }
 
@@ -41,7 +52,7 @@ function isTravelEntry(value: unknown): value is TravelEntry {
     return false;
   }
 
-  if (value.departureTimestamp !== undefined && typeof value.departureTimestamp !== "string") {
+  if (value.departureTimestamp !== undefined && !timestamp(value.departureTimestamp)) {
     return false;
   }
 
@@ -53,7 +64,7 @@ function isPetMeta(value: unknown): value is PetMeta {
     return false;
   }
 
-  return typeof value.revision === "number" && typeof value.lastSourceId === "string";
+  return Number.isSafeInteger(value.revision) && (value.revision as number) >= 0 && nonempty(value.lastSourceId);
 }
 
 /**
@@ -67,7 +78,7 @@ function validatePetStructure(obj: unknown): obj is Pet {
   const pet = obj as Record<string, unknown>;
 
   // Check required string fields
-  if (typeof pet.id !== "string" || typeof pet.name !== "string") {
+  if (!nonempty(pet.id) || !nonempty(pet.name)) {
     return false;
   }
 
@@ -76,7 +87,7 @@ function validatePetStructure(obj: unknown): obj is Pet {
     !isValidEnum(pet.species, PetSpecies) ||
     !isValidEnum(pet.lifeStage, LifeStage) ||
     !isValidEnum(pet.location, PetLocation) ||
-    !isValidEnum(pet.mood, PetMood)
+    !(isValidEnum(pet.mood, PetMood) || ["sad", "angry", "sick"].includes(pet.mood as string))
   ) {
     return false;
   }
@@ -96,9 +107,13 @@ function validatePetStructure(obj: unknown): obj is Pet {
   ];
 
   for (const field of numericFields) {
-    if (typeof pet[field] !== "number") {
+    if (typeof pet[field] !== "number" || !Number.isFinite(pet[field]) || (pet[field] as number) < 0) {
       return false;
     }
+  }
+
+  for (const field of ["hunger", "happiness", "cleanliness", "health", "energy"]) {
+    if ((pet[field] as number) > 100) return false;
   }
 
   // Check boolean fields
@@ -107,7 +122,7 @@ function validatePetStructure(obj: unknown): obj is Pet {
   }
 
   // Check timestamp fields
-  if (typeof pet.lastUpdated !== "string" || typeof pet.createdAt !== "string") {
+  if (!timestamp(pet.lastUpdated) || !timestamp(pet.createdAt)) {
     return false;
   }
 
@@ -135,7 +150,7 @@ function validatePetStructure(obj: unknown): obj is Pet {
     return false;
   }
 
-  if (pet.extended !== undefined && !isRecord(pet.extended)) {
+  if (pet.extended !== undefined && (!isRecord(pet.extended) || Array.isArray(pet.extended))) {
     return false;
   }
 
@@ -187,7 +202,7 @@ export function normalizePet(
     normalized.signature = pet.signature;
   }
 
-  return normalized;
+  return normalizeWellbeing(normalized);
 }
 
 /**
@@ -197,7 +212,7 @@ export function normalizePet(
  * @returns JSON string representation of the pet
  */
 export function serializePet(pet: Pet, pretty: boolean = false): string {
-  return JSON.stringify(pet, null, pretty ? 2 : 0);
+  return JSON.stringify(normalizePet(pet), null, pretty ? 2 : 0);
 }
 
 /**
@@ -289,7 +304,9 @@ export function clonePet(pet: Pet): Pet {
     travelHistory: pet.travelHistory,
     meta: pet.meta,
     engineVersion: pet.engineVersion,
-    extended: pet.extended,
+    extended: isRecord(pet.extended)
+      ? JSON.parse(JSON.stringify(pet.extended)) as ExtendedData
+      : {},
   };
 
   if (pet.personality !== undefined) {
@@ -314,7 +331,7 @@ export function clonePet(pet: Pet): Pet {
  * @returns JSON string representation
  */
 export function serializePetCollection(pets: Pet[], pretty: boolean = false): string {
-  return JSON.stringify(pets, null, pretty ? 2 : 0);
+  return JSON.stringify(pets.map(pet => normalizePet(pet)), null, pretty ? 2 : 0);
 }
 
 /**
@@ -351,5 +368,27 @@ export function deserializePetCollection(json: string): OperationResult<Pet[]> {
       success: false,
       error: `Failed to parse JSON: ${err instanceof Error ? err.message : String(err)}`,
     };
+  }
+}
+
+/** Options for loading a save and applying one capped offline tick. */
+export interface LoadAndTickOptions {
+  now?: string;
+  config?: PetConfig;
+}
+
+/** Load validated JSON and catch up once, discarding elapsed time beyond the tick cap. */
+export function loadAndTick(json: string, options: LoadAndTickOptions = {}): OperationResult<Pet> {
+  const loaded = deserializePet(json);
+  if (!loaded.success || !loaded.data) return loaded;
+  try {
+    const now = options.now ?? new Date().toISOString();
+    if (!timestamp(now)) throw new Error("now must be a valid timestamp.");
+    const pet = loaded.data;
+    const elapsed = (Date.parse(now) - Date.parse(pet.lastUpdated)) / 60000;
+    if (elapsed <= 0) return loaded;
+    return { success: true, data: { ...tickPet(pet, elapsed, options.config), lastUpdated: now } };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 }

@@ -56,7 +56,8 @@ let testPet = createPet("TimePet", PetSpecies.Dog);
 const initialHunger = testPet.hunger;
 testPet = tickPet(testPet, 60); // 1 hour
 assert(testPet.ageMinutes === 60, "Pet age increases correctly");
-assert(testPet.hunger < initialHunger, "Hunger decreases over time");
+assert(testPet.hunger === initialHunger, "Comfort remains at its neutral baseline");
+assert(testPet.health === 100 && !testPet.isSick && !testPet.isDead, "Time away is safe");
 console.log("");
 
 // Test 3: Pet Actions
@@ -96,14 +97,14 @@ testPet = toggleSleep(testPet, false);
 assert(testPet.isSleeping === false, "Pet can be woken up");
 console.log("");
 
-// Test 5: Healing
-console.log("Test Suite: Healing");
+// Test 5: Legacy wellness compatibility
+console.log("Test Suite: Legacy Wellness");
 testPet = createPet("HealPet", PetSpecies.Lizard);
 testPet.health = 40;
 testPet.isSick = true;
 testPet = healPet(testPet);
-assert(testPet.health > 40, "Healing increases health");
-assert(testPet.isSick === false, "Healing cures sickness when health > 50");
+assert(testPet.health > 40, "Old low-health state returns to full wellness");
+assert(testPet.isSick === false, "Old sickness state is cleared without treatment requirements");
 console.log("");
 
 // Test 6: Location

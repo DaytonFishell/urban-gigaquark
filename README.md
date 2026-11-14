@@ -1,294 +1,113 @@
-# urban-gigaquark
+# Urban Gigaquark
 
-A platform-agnostic, offline-first virtual pet engine with TypeScript.
+A relaxing, offline-first Tamagotchi-style virtual pet game engine in TypeScript. Your pet fits around your life: visit when you want, share a snack or an activity, and come back whenever you have time.
 
-## Overview
+## The vision
 
-Urban Gigaquark is a modern Tamagotchi-style virtual pet engine designed to be reusable across different platforms (browser, Node.js, mobile apps). The core engine is implemented as pure TypeScript functions with no framework dependencies, making it easy to integrate into any JavaScript/TypeScript project.
+- Pets never die or become sick, and their mood is always **neutral or happy**.
+- Leave for hours, days, or longer: your pet stays comfortable and welcomes you back.
+- Feeding, grooming, playing, and resting are optional ways to enjoy time together. There are no care emergencies, attendance streaks, neglect penalties, or care-quality grades.
+- Growing older does not require XP or a regular care schedule. Elder is a lasting life stage, never an end-of-life countdown.
+- Events celebrate growth, achievements, and waking up. The engine sends no distress or low-stat reminders.
 
-### Key Features
+These rules apply to every species, personality, location, and configuration preset. They are the game's foundation, rather than an optional easy setting.
 
-- **Platform-Agnostic**: Works in Node.js, browsers, and any JavaScript runtime
-- **Pure Functions**: All game logic is implemented as pure, side-effect-free functions
-- **Offline-First**: No internet required; designed for local-first synchronization
-- **Type-Safe**: Full TypeScript with explicit types and interfaces
-- **JSON Serialization**: Easy save/load with JSON and base64 encoding for QR codes
-- **Immutable Updates**: Functions return new state objects instead of mutating
-
-## Project Structure
-
-```
-urban-gigaquark/
-├── src/
-│   ├── engine/           # Core pet engine (pure logic)
-│   │   ├── types.ts      # Type definitions and enums
-│   │   ├── pet.ts        # Pet creation and simulation functions
-│   │   ├── serialization.ts  # JSON and base64 utilities
-│   │   └── index.ts      # Main engine exports
-│   ├── tools/            # Node-based utilities
-│   │   └── simulate.ts   # Simulation demo script
-│   └── index.ts          # Package entry point
-├── dist/                 # Compiled JavaScript output
-├── package.json
-└── tsconfig.json
-```
-
-## Installation
+## Getting started
 
 ```bash
-npm install urban-gigaquark
-```
-
-Or for development:
-
-```bash
-git clone https://github.com/DaytonFishell/urban-gigaquark.git
-cd urban-gigaquark
 npm install
-npm run build
+npm test
+npm run simulate
 ```
-
-## Quick Start
 
 ```typescript
 import {
-  createPet,
-  tickPet,
-  feedPet,
-  playWithPet,
-  PetSpecies,
-  serializePet
+  createPet, feedPet, playWithPet, tickPet, PetSpecies,
 } from 'urban-gigaquark';
 
-// Create a new pet
-let myPet = createPet("Buddy", PetSpecies.Dog);
-
-// Simulate 30 minutes passing
-myPet = tickPet(myPet, 30);
-
-// Feed the pet
-myPet = feedPet(myPet);
-
-// Play with the pet
-myPet = playWithPet(myPet);
-
-// Save to JSON
-const savedPet = serializePet(myPet, true);
-console.log(savedPet);
+let buddy = createPet('Buddy', PetSpecies.Dog);
+buddy = playWithPet(feedPet(buddy));
+buddy = tickPet(buddy, 60 * 24 * 5); // five days away is fine
+console.log(buddy.mood); // neutral
+console.log(buddy.health); // 100, always
 ```
 
-## Core Concepts
+The repository currently provides the reusable engine and command-line demonstrations. The browser/PWA and collection UI are future integrations; see [TODO](TODO.md).
 
-### Pet State
+## Comfortable simulation
 
-Each pet has the following properties:
+`COMFORT_BASELINE` is 50. Hunger (fullness), happiness, cleanliness, and energy describe comfortable-to-extra-content states from 50 to 100. Optional care boosts those values; time gently returns bonuses toward 50, never below it. At 50, a pet is content, clean enough, and relaxed—not in need of rescue. Happiness at 70 or above gives a happy mood; otherwise the pet is neutral. Activity energy costs also stop at 50. No action is blocked by a low stat.
 
-- **Identity**: `id`, `name`, `species`, `lifeStage`
-- **Stats**: `hunger`, `happiness`, `cleanliness`, `health`, `energy` (0-100 scale)
-- **Status**: `mood`, `isSick`, `isSleeping`, `location`
-- **Progression**: `ageMinutes`, `experience`, action counters
-- **Timestamps**: `createdAt`, `lastUpdated`
+Species and personalities change how long bonuses last and how strongly pets enjoy activities. `EASY_MODE`, `NORMAL_MODE`, and `HARD_MODE` remain available for compatibility as bonus-pacing presets. Even `HARD_MODE` cannot enable distress. Positive custom rates and a finite nonnegative tick cap are validated at runtime.
 
-### Life Stages
+`tickPet(pet, minutes, config?)` returns a new state; `tickPetWithEvents` also returns an event list. Sleeping is optional, restores energy, and automatically ends at full energy. Age advances whether sleeping or awake. Life stages never regress: Egg → Baby → Child → Teen → Adult → Elder. With the default `minutesPerStage` of 1440, stages begin at 0, 144, 720, 2160, 4320, and 11520 simulated minutes. XP and action counters are keepsakes of activities, not measures of adequate care. `experiencePerStage` is deprecated and no longer gates growth.
 
-Pets evolve through life stages based on age:
-- **Egg** (0-10% of stage time)
-- **Baby** (10-50%)
-- **Child** (50-150%)
-- **Teen** (150-300%)
-- **Adult** (300-800%)
-- **Elder** (800%+)
+## Optional activities
 
-Default stage duration is 1440 minutes (24 hours).
+- `feedPet(pet, amount?)`: share food; boosts fullness and happiness.
+- `cleanPet(pet, amount?)`: groom together; boosts cleanliness and happiness.
+- `playWithPet(pet, duration?)`: enjoy play and earn XP.
+- `performActivity(pet, ActivityType.Fetch | Puzzle | Nap | Training)`: distinct stat/XP combinations.
+- `interactPets(petA, petB)`: both pets enjoy a positive visit; neither makes the other unhappy.
+- `toggleSleep(pet, shouldSleep)` and `movePet(pet, location)`: choose a rest or a setting.
 
-### Pet Actions
+Numeric action arguments must be finite and nonnegative. Functions return new objects without mutating their inputs. Creation uses randomness and action timestamps use the current clock; the engine does not promise deterministic IDs or timestamps.
 
-- `feedPet(pet)` - Increases hunger, slightly boosts happiness
-- `cleanPet(pet)` - Increases cleanliness, slightly boosts happiness
-- `playWithPet(pet)` - Increases happiness, consumes energy
-- `healPet(pet)` - Restores health, cures sickness
-- `toggleSleep(pet, shouldSleep)` - Puts pet to sleep or wakes them up
-- `movePet(pet, location)` - Changes pet's location
-
-### Time Simulation
-
-The `tickPet()` function simulates the passage of time:
+## Saves and returning after a break
 
 ```typescript
-// Simulate 2 hours (120 minutes)
-const updatedPet = tickPet(currentPet, 120);
+import { loadAndTick, serializePet } from 'urban-gigaquark';
+
+const result = loadAndTick(savedJson);
+if (!result.success || !result.data) throw new Error(result.error);
+const updatedJson = serializePet(result.data); // persist the catch-up timestamp
 ```
 
-During time simulation:
-- Stats naturally decay (hunger, happiness, cleanliness, energy)
-- Pet ages and may evolve to the next life stage
-- Health decreases if pet is starving or very dirty
-- Energy recovers while sleeping
-- Pet auto-sleeps if energy reaches 0
+`loadAndTick(json, { now?: string, config?: PetConfig })` validates JSON, applies one capped tick, and returns `OperationResult<Pet>`. `now` accepts an explicit timestamp for reproducible catch-up. The default cap is one week of simulated time; excess time is discarded and the saved timestamp advances to `now`, so persisting the returned state prevents repeated catch-up. A zero cap pauses elapsed simulation. Equal or future save timestamps do not move backward. These caps affect simulation progress, never pet safety.
 
-## API Reference
+`deserializePet`, `decodePet`, and their collection equivalents validate saves and return failures for malformed fields, invalid timestamps, nonfinite/out-of-range numeric data, or invalid revisions. Legacy numeric stats in 0–49 are valid input and are upgraded to 50. `serializePet`, `encodePet`, `clonePet`, `normalizePet`, and sync outputs also apply comfortable state rules.
 
-### Type Definitions
+### Compatibility with earlier saves and integrations
 
-#### `Pet`
-Main pet interface with all state properties.
+Old pets marked dead, sick, sad, or angry become healthy and playable on load/import, even with a future timestamp. Identity, age, stage, XP, action counts, and travel history are retained. Obsolete `never_sick` achievements and `extended.hasEverBeenSick` tracking are removed; other achievements and extension data remain. No new pet is required.
 
-#### `PetSpecies`
-Enum: `Dog`, `Cat`, `Bird`, `Fish`, `Lizard`
+`PetMood` now contains only `Happy` and `Neutral`. `PetEventType` contains only `evolved`, `achievementUnlocked`, and `autoWoke`; remove handlers for retired adverse events. Old mood strings remain accepted by the save reader for migration. `health` (always 100), `isSick` and `isDead` (always false), and `healPet` remain compatibility fields/API, not gameplay mechanics. `healPet` is a deprecated wellness-normalization helper; treatment is never needed.
 
-#### `PetLocation`
-Enum: `Home`, `Park`, `Vet`, `Storage`
+Normalization drops signatures when it changes signed core fields. Direct `importPet` verifies an original supplied signature before upgrading legacy state; an upgraded/deserialized pet must be re-exported with a secret to obtain a new signature. Ordinary unsigned imports remain supported.
 
-#### `PetMood`
-Enum: `Happy`, `Neutral`, `Sad`, `Angry`, `Sick`
+## Sync conflicts and duplicate imports
 
-#### `LifeStage`
-Enum: `Egg`, `Baby`, `Child`, `Teen`, `Adult`, `Elder`
-
-### Core Functions
-
-#### `createPet(name: string, species: PetSpecies): Pet`
-Creates a new pet with default starting stats.
-
-#### `tickPet(pet: Pet, dtMinutes: number, config?: PetConfig): Pet`
-Simulates time passing and updates pet stats.
-
-#### `feedPet(pet: Pet, amount?: number): Pet`
-Feeds the pet (default: +30 hunger).
-
-#### `cleanPet(pet: Pet, amount?: number): Pet`
-Cleans the pet (default: +40 cleanliness).
-
-#### `playWithPet(pet: Pet, duration?: number): Pet`
-Plays with the pet (default: +20 happiness, -10 energy).
-
-#### `healPet(pet: Pet, amount?: number): Pet`
-Heals the pet (default: +50 health).
-
-#### `toggleSleep(pet: Pet, shouldSleep: boolean): Pet`
-Changes sleep state.
-
-#### `movePet(pet: Pet, location: PetLocation): Pet`
-Moves pet to a new location.
-
-### Serialization Functions
-
-#### `serializePet(pet: Pet, pretty?: boolean): string`
-Converts pet to JSON string.
-
-#### `deserializePet(json: string): OperationResult<Pet>`
-Parses and validates pet from JSON.
-
-#### `encodePet(pet: Pet): string`
-Encodes pet as base64 (useful for QR codes).
-
-#### `decodePet(encoded: string): OperationResult<Pet>`
-Decodes pet from base64.
-
-#### `serializePetCollection(pets: Pet[], pretty?: boolean): string`
-Serializes multiple pets.
-
-#### `deserializePetCollection(json: string): OperationResult<Pet[]>`
-Deserializes multiple pets.
-
-## Usage Examples
-
-### Browser Integration
+Use a collection keyed by pet ID and pass the existing entry as `storedPet` on every import. Importing the same transfer repeatedly then retains one entry without extra arrivals or revision changes. Appending every result to an array will still create duplicates.
 
 ```typescript
-// Save to localStorage
-localStorage.setItem('myPet', serializePet(pet));
+import { decodePet, importPet, createServerIdentity, type Pet } from 'urban-gigaquark';
 
-// Load from localStorage
-const result = deserializePet(localStorage.getItem('myPet'));
-if (result.success) {
-  pet = result.data;
+const server = createServerIdentity('hub', 'My Hub');
+const pets = new Map<string, Pet>(); // initialize from persisted collection
+function scan(encoded: string): void {
+  const decoded = decodePet(encoded);
+  if (!decoded.success || !decoded.data) throw new Error(decoded.error);
+  const incoming = decoded.data;
+  const storedPet = pets.get(incoming.id);
+  const result = importPet(incoming, server, storedPet ? { storedPet } : {});
+  pets.set(result.pet.id, result.pet); // persist Array.from(pets.values())
 }
 ```
 
-### QR Code Sync
+Higher revisions win; lower revisions are ignored. Equal identical revisions retain the stored pet. Equal divergent revisions select a primary by highest XP, then age, then most recent timestamp; exact ties favor the local argument. Comfort rules are applied before and after synchronization. Other core fields come from that primary; progression counters use maxima, achievements use a union, travel entries are deduplicated, and extension namespaces merge one object level with primary keys winning. A direct conflict merge increments the revision, sets source to `merge`, and clears the signature. Import records an arrival before a conflict merge and may therefore affect its timestamp tie-break; accepted transfers also increment revisions. Merge/import against a different stored ID throws.
 
-```typescript
-// Export pet as QR-friendly string
-const encoded = encodePet(pet);
-// Generate QR code from 'encoded' using your QR library
+This policy is not a commutative CRDT: exact ties depend on argument order, counters are not added, nested extension conflicts can lose secondary values, and local gameplay actions do not themselves increment sync revisions. Revision ordering describes transfers, not every offline action. A higher revision can supersede divergent local activity progress, but cannot reintroduce illness, death, or an unhappy mood. Signatures are verified when a secret is supplied and a signature is present; they are not a requirement for import. Save-format migrations and storage adapters remain separate work.
 
-// Import from QR code
-const decoded = decodePet(scannedData);
-if (decoded.success) {
-  pet = decoded.data;
-}
-```
+## Integration boundaries
 
-### Simulation Loop
-
-```typescript
-let pet = createPet("Max", PetSpecies.Cat);
-let lastUpdate = Date.now();
-
-// In your game loop
-function update() {
-  const now = Date.now();
-  const minutesElapsed = (now - lastUpdate) / (1000 * 60);
-  
-  pet = tickPet(pet, minutesElapsed);
-  lastUpdate = now;
-  
-  // Render UI based on pet state
-  updateUI(pet);
-}
-
-setInterval(update, 1000); // Update every second
-```
+The engine stores no files, opens no notification channels, and renders no UI. Examples use Node.js. The package currently uses `Buffer` and `node:crypto`; browser/runtime portability requires separate integration work. Future interfaces should use welcoming language, neutral baseline indicators, accessible controls, and opt-in celebrations. They should never label baseline stats as emergencies or ask players to return to prevent harm.
 
 ## Development
 
-### Build
+- `npm run build`: compile TypeScript and declarations into `dist`.
+- `npm test`: build and run the Node regression suite.
+- `npm run verify`: build and run engine smoke checks.
+- `npm run simulate`: demonstrate optional care and a safe multi-day break.
+- `npm run watch`: watch TypeScript sources.
 
-```bash
-npm run build        # Compile TypeScript
-npm run watch        # Watch mode for development
-npm run clean        # Remove build artifacts
-```
-
-### Run Simulation
-
-```bash
-npm run simulate     # Run the demo simulation
-```
-
-This will create a virtual pet and simulate a day in its life, demonstrating all the core features.
-
-## Design Philosophy
-
-### Pure Functions
-All engine functions are pure and deterministic. Given the same inputs, they always produce the same outputs with no side effects.
-
-### Immutability
-Pet state is never mutated. All functions return new pet objects, making it easy to implement undo/redo and time travel debugging.
-
-### Platform Agnostic
-The core engine has no dependencies on DOM, localStorage, or any platform-specific APIs. These concerns are handled by the consuming application.
-
-### JSON-First
-All data structures are designed to be JSON-serializable, enabling easy persistence and synchronization.
-
-## Future Enhancements
-
-The engine is designed to be extensible. Potential additions:
-
-- Personality traits that affect stat decay rates
-- Items and inventory system
-- Pet evolution based on care quality
-- Multi-pet interactions
-- Breeding system
-- Mini-games and activities
-- Weather and environmental effects
-
-## License
-
-See [LICENSE](LICENSE) file for details.
-
-## Contributing
-
-This is a personal project, but suggestions and feedback are welcome via GitHub issues.
+See [QUICKSTART](QUICKSTART.md), [EXAMPLES](EXAMPLES.md), and [LICENSE](LICENSE).

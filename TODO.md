@@ -1,41 +1,41 @@
 # Urban Gigaquark — Feature TODO
 
-A prioritized list of features needed to make this a fully functional virtual pet game/platform.
+A roadmap for a relaxing Tamagotchi-style game. Pets never die, become sick, or fall below a neutral mood. Time away is safe, activities are optional, and the game never grades attendance or care. Every future feature must preserve this promise.
 
 ---
 
-## 🔴 Core Engine (Missing Logic)
+## 🔴 Core Engine
 
-- [ ] **Achievement system** — `achievements` field exists on `Pet` but no logic awards them; implement achievement checks (e.g. "Fed 100 times", "Reached Elder stage", "Never got sick")
-- [ ] **Pet death / retirement** — no handling when `health` reaches 0; define what happens (death animation, memorial, restart flow)
-- [ ] **Species-specific stat decay** — all species share identical decay rates; each species (`Dog`, `Cat`, `Bird`, `Fish`, `Lizard`) should have unique hunger/happiness/energy multipliers
-- [ ] **Personality traits** — add a `personality` field that modifies decay rates and action bonuses (e.g. lazy, energetic, shy)
-- [ ] **Care-quality-based evolution** — current evolution is purely age-gated; tie `lifeStage` progression to care history / experience thresholds so neglected pets evolve differently
-- [ ] **Items and inventory** — add `inventory` field to `Pet`; implement consumable items (food types, toys, medicine) with varying stat effects
-- [ ] **Mini-games / activities** — `playWithPet` is a single function; add distinct activity types (fetch, puzzle, nap) that award different stat/XP combinations
-- [ ] **Multi-pet interactions** — implement `interactPets(petA, petB)` for friendship/rivalry mechanics and stat effects
+- [x] **Achievement system** — Celebrate shared activities and life stages, without sickness, streak, or perfect-care requirements.
+- [x] **Lifelong companionship** — No death or sickness. Elder pets stay playable; older punitive saves recover automatically. Memorial/death flows are outside the vision.
+- [x] **Species-specific bonus pacing** — Optional bonuses fade at species-specific rates toward a comfortable 50, never below it.
+- [x] **Personality traits** — Six personalities shape bonus pacing and activity enjoyment without creating care obligations.
+- [x] **Relaxed growth** — Life stages follow age, without care-quality or XP gates. Existing stages never regress.
+- [ ] **Items and inventory** — Optional snacks, toys, and decorations with positive effects; no required medicine or upkeep.
+- [ ] **Mini-games / activities** — Fetch, puzzle, nap, and training stat/XP actions exist; interactive mini-game interfaces remain.
+- [ ] **Multi-pet interactions** — Positive visits already boost both pets. Add optional friendships; avoid rivalry penalties.
 - [ ] **Breeding / offspring** — `breedPets(petA, petB)` returning a new egg with traits inherited from both parents
-- [ ] **Weather / environmental effects** — location-based modifiers (Park in rain drains cleanliness faster; Vet visit accelerates healing)
-- [ ] **Event / notification hooks** — the example code in `EXAMPLES.md` shows a `checkPetEvents` pattern; promote this into a first-class engine API (`onTick` callbacks or returned event list from `tickPet`)
+- [ ] **Weather / environmental effects** — Cozy settings and optional activity variety; no adverse weather penalties or healing requirements.
+- [x] **Event / notification hooks** — Growth, achievement, and waking events only; no distress or low-stat warnings.
 
 ---
 
 ## 🟠 Persistence & Sync
 
-- [ ] **Conflict resolution strategy** — `sync.ts` has revision tracking but no documented merge strategy when two devices both modify the same pet offline
+- [x] **Conflict resolution strategy** — Existing revision and equal-revision merge policy is documented and regression tested; see README limitations.
 - [ ] **Server-side storage adapter** — provide a reference adapter interface (IndexedDB, SQLite, REST) so integrators don't have to write one from scratch
-- [ ] **Auto-tick on load** — document and/or export a helper (`loadAndTick`) that handles the common pattern of catching up elapsed time on deserialization (repeated in `EXAMPLES.md` in multiple places)
-- [ ] **Import deduplication** — prevent duplicate pets appearing in a collection when the same QR code is scanned twice
-- [ ] **Export format versioning** — plan a migration path for when `Pet` schema changes; `engineVersion` exists but no upgrade migration code
+- [x] **Auto-tick on load** — loadAndTick validates JSON, catches up once with the configured cap, and supports an explicit clock.
+- [x] **Import deduplication** — Documented ID-keyed upserts using storedPet prevent duplicate collection entries; repeated-scan regression test included.
+- [ ] **Export format versioning** — engineVersion and a version-translator registry exist; explicit save-format migrations and unsupported-version policy remain.
 
 ---
 
 ## 🟡 Developer Experience
 
-- [ ] **Test suite** — no automated tests; add unit tests for `tickPet`, `feedPet`, `healPet`, serialization round-trips, and edge cases (zero stats, max age, NaN guards)
-- [ ] **Validation on `createPet` inputs** — no guards against empty name or invalid species value at runtime
-- [ ] **`tickPet` cap on `dtMinutes`** — extremely large time gaps (e.g. months offline) produce unrealistic stat floors instantly; add an optional max-tick-per-call cap
-- [ ] **`PetConfig` presets** — export named difficulty presets (`EASY_MODE`, `NORMAL_MODE`, `HARD_MODE`) as part of the public API rather than leaving them to example code only
+- [x] **Test suite** — Node test suite covers engine actions, numeric boundaries, serialization, cloning, sync, and offline catch-up.
+- [x] **Validation on `createPet` inputs** — Runtime guards reject empty/non-string names and invalid species or personalities.
+- [x] **`tickPet` cap on `dtMinutes`** — Finite nonnegative maxDtMinutes caps each call; defaults to one week. Numeric config validation included.
+- [x] **`PetConfig` presets** — EASY_MODE, NORMAL_MODE, and HARD_MODE are exported with DEFAULT_PET_CONFIG.
 - [ ] **JSDoc / TypeDoc site** — all public functions have JSDoc comments but no generated documentation site
 
 ---
@@ -43,19 +43,19 @@ A prioritized list of features needed to make this a fully functional virtual pe
 ## 🟢 Platform Integrations (Out of Engine Scope, But Needed for Full Product)
 
 - [ ] **Browser PWA shell** — service worker, manifest, offline caching for a playable phone-side app
-- [ ] **Push notifications** — alert the user when a stat is critically low while the app is in the background
+- [ ] **Optional celebrations** — User-controlled milestone notices only; no critical-stat, absence, or return-to-prevent-harm notifications.
 - [ ] **QR code generation** — `encodePet` produces a base64 string but no bundled QR rendering; provide a thin optional helper or recommend a specific library
 - [ ] **Camera QR scanner** — reference implementation for scanning a pet QR code using the device camera (WebRTC / `getUserMedia`)
 - [ ] **PC hub UI** — a desktop/web interface to manage a collection of stored pets with drag-and-drop between storage and active slots
 - [ ] **Sprite / animation assets** — each `PetSpecies` and `LifeStage` combination needs visual assets; define a naming convention and asset manifest format
-- [ ] **Sound effects** — optional audio feedback for actions (feed, clean, play, level-up, death)
+- [ ] **Sound effects** — Optional gentle audio for activities, growth, and cozy ambience, with mute controls.
 
 ---
 
 ## 🔵 Polish & Long-Term
 
-- [ ] **Leaderboards / care scoring** — `analyzePet` exists in examples; expose a canonical `careScore` in the engine and define a leaderboard API
+- [ ] **Personal memories** — Optional scrapbook of shared activities and milestones; no care grades or competitive care leaderboards.
 - [ ] **Localization (i18n)** — mood names, species names, life-stage labels, and achievement text are English-only enum strings
 - [ ] **Accessibility** — any UI integration needs keyboard navigation and screen-reader labels for all interactive elements
-- [ ] **Rate-limiting actions** — nothing prevents calling `feedPet` in a tight loop to max out stats instantly; add a cooldown or diminishing-returns mechanic
+- [ ] **Activity pacing** — Optional animation/input pacing for a calm interface; activities remain available without mandatory cooldowns or attendance rewards.
 - [ ] **Telemetry / analytics opt-in** — optional anonymous usage data to understand how pets are cared for across the player base

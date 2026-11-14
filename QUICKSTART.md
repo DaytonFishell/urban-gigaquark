@@ -1,109 +1,39 @@
-# Quick Start Guide
+# Quick Start
 
-Get up and running with Urban Gigaquark in 5 minutes.
-
-## Installation
+Urban Gigaquark is a relaxing Tamagotchi-style engine. Your pet is always safe, never sick or dead, and never less than neutral. Days away are welcome; there is no care schedule to maintain.
 
 ```bash
-npm install urban-gigaquark
+npm install
+npm test
+npm run simulate
 ```
 
-## Basic Usage
-
-```typescript
-import { createPet, tickPet, feedPet, PetSpecies } from 'urban-gigaquark';
-
-// 1. Create a pet
-let myPet = createPet("Buddy", PetSpecies.Dog);
-
-// 2. Simulate time passing (30 minutes)
-myPet = tickPet(myPet, 30);
-
-// 3. Perform actions
-myPet = feedPet(myPet);
-
-// 4. Check status
-console.log(`${myPet.name} is ${myPet.mood} (health: ${myPet.health})`);
-```
-
-## Save & Load
-
-```typescript
-import { serializePet, deserializePet } from 'urban-gigaquark';
-
-// Save to localStorage
-localStorage.setItem('pet', serializePet(myPet));
-
-// Load from localStorage
-const result = deserializePet(localStorage.getItem('pet'));
-if (result.success) {
-  myPet = result.data;
-}
-```
-
-## QR Code Sync
-
-```typescript
-import { encodePet, decodePet } from 'urban-gigaquark';
-
-// Export for QR code
-const qrData = encodePet(myPet);
-// Generate QR from qrData...
-
-// Import from QR code
-const result = decodePet(scannedData);
-if (result.success) {
-  myPet = result.data;
-}
-```
-
-## Pet Stats (0-100 scale)
-
-- **Hunger**: 0 = starving, 100 = full
-- **Happiness**: 0 = miserable, 100 = ecstatic
-- **Cleanliness**: 0 = filthy, 100 = pristine
-- **Health**: 0 = critical, 100 = perfect
-- **Energy**: 0 = exhausted, 100 = energized
-
-## Available Actions
+## Meet a pet
 
 ```typescript
 import {
-  feedPet,      // +30 hunger, +5 happiness
-  cleanPet,     // +40 cleanliness, +3 happiness
-  playWithPet,  // +20 happiness, -10 energy
-  healPet,      // +50 health, cure sickness
-  toggleSleep,  // Put to sleep or wake up
-  movePet,      // Change location
+  createPet, feedPet, performActivity, tickPet, PetSpecies, ActivityType,
 } from 'urban-gigaquark';
+
+let pet = createPet('Buddy', PetSpecies.Dog);
+pet = feedPet(pet); // an optional shared snack
+pet = performActivity(pet, ActivityType.Fetch);
+pet = tickPet(pet, 5 * 24 * 60); // return after five days
+console.log(pet.mood); // neutral, never sad
 ```
 
-## Time-Based Updates
+Hunger (fullness), happiness, cleanliness, and energy range from a comfortable 50 to a bonus-filled 100. Bonuses fade toward 50 with time. Pets stay healthy and grow with age without requiring activity XP. There is no loss condition, even at Elder stage.
+
+## Save and return
 
 ```typescript
-function gameLoop() {
-  const now = Date.now();
-  const elapsed = (now - lastUpdate) / (1000 * 60); // minutes
-  
-  myPet = tickPet(myPet, elapsed);
-  lastUpdate = now;
-  
-  updateUI(myPet);
-}
+import { serializePet, loadAndTick } from 'urban-gigaquark';
 
-setInterval(gameLoop, 1000); // Update every second
+const saved = serializePet(pet); // put this JSON in your chosen storage
+const result = loadAndTick(saved);
+if (!result.success || !result.data) throw new Error(result.error);
+pet = result.data;
+const caughtUpSave = serializePet(pet); // persist this to avoid repeated catch-up
 ```
 
-## Life Stages
-
-Pets evolve through stages based on age:
-- Egg → Baby → Child → Teen → Adult → Elder
-
-Default: 1440 minutes (24 hours) per stage
-
-## More Info
-
-- See [README.md](README.md) for full documentation
-- See [EXAMPLES.md](EXAMPLES.md) for integration patterns
-- Run `npm run simulate` to see a demo
-- Run `npm run verify` to run tests
+Existing saves with unhappy, sick, or dead pets automatically load as comfortable, healthy pets with their identity and progress intact. For collections and QR transfers, use an ID-keyed upsert, described in [EXAMPLES](EXAMPLES.md). Runtime compatibility and sync limitations are in [README](README.md).
