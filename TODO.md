@@ -23,10 +23,10 @@ A roadmap for a relaxing Tamagotchi-style game. Pets never die, become sick, or 
 ## 🟠 Persistence & Sync
 
 - [x] **Conflict resolution strategy** — Existing revision and equal-revision merge policy is documented and regression tested; see README limitations.
-- [ ] **Server-side storage adapter** — provide a reference adapter interface (IndexedDB, SQLite, REST) so integrators don't have to write one from scratch
+- [ ] **Server-side storage adapter** — browser IndexedDB adapter implemented. SQLite or REST server adapters remain open.
 - [x] **Auto-tick on load** — loadAndTick validates JSON, catches up once with the configured cap, and supports an explicit clock.
 - [x] **Import deduplication** — Documented ID-keyed upserts using storedPet prevent duplicate collection entries; repeated-scan regression test included.
-- [ ] **Export format versioning** — engineVersion and a version-translator registry exist; explicit save-format migrations and unsupported-version policy remain.
+- [x] **Export format versioning** — Single and collection records carry a save-format version. Readers upgrade legacy records and reject unknown versions.
 
 ---
 
@@ -42,12 +42,12 @@ A roadmap for a relaxing Tamagotchi-style game. Pets never die, become sick, or 
 
 ## 🟢 Platform Integrations (Out of Engine Scope, But Needed for Full Product)
 
-- [ ] **Browser PWA shell** — service worker, manifest, offline caching for a playable phone-side app
+- [x] **Browser PWA shell** — service worker, manifest, offline caching for a playable phone-side app
 - [ ] **Optional celebrations** — User-controlled milestone notices only; no critical-stat, absence, or return-to-prevent-harm notifications.
 - [ ] **QR code generation** — `encodePet` produces a base64 string but no bundled QR rendering; provide a thin optional helper or recommend a specific library
 - [ ] **Camera QR scanner** — reference implementation for scanning a pet QR code using the device camera (WebRTC / `getUserMedia`)
 - [ ] **PC hub UI** — a desktop/web interface to manage a collection of stored pets with drag-and-drop between storage and active slots
-- [ ] **Sprite / animation assets** — each `PetSpecies` and `LifeStage` combination needs visual assets; define a naming convention and asset manifest format
+- [ ] **Sprite / animation assets** — technical placeholders cover all 30 species and life stages. Production artwork remains open.
 - [ ] **Sound effects** — Optional gentle audio for activities, growth, and cozy ambience, with mute controls.
 
 ---
