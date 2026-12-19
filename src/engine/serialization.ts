@@ -264,7 +264,13 @@ export function deserializePet(json: string): OperationResult<Pet> {
  */
 export function encodePet(pet: Pet): string {
   const json = serializePet(pet, false);
-  return btoa(Array.from(new TextEncoder().encode(json), byte => String.fromCharCode(byte)).join(""));
+  const bytes = new TextEncoder().encode(json);
+  const chunks: string[] = [];
+  const chunkSize = 8192;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + chunkSize)));
+  }
+  return btoa(chunks.join(""));
 }
 
 /**
