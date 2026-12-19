@@ -60,6 +60,7 @@ function App() {
     if (!command && queue.current) return;
     setPending(true);
     const run = async () => {
+      if (command) setNotice("");
       try {
         const next = await visit(store, command);
         const previous = lastPet.current;
