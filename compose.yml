@@ -1,0 +1,12 @@
+services:
+  pwa:
+    build: .
+    restart: unless-stopped
+    networks:
+      accessup:
+        aliases:
+          - urban-gigaquark
+
+networks:
+  accessup:
+    external: true

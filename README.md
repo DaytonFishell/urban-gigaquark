@@ -148,3 +148,23 @@ The public engine entry works in Node and browser bundles. UTF-8 Base64 and sync
 - `npm run watch`: watch TypeScript sources.
 
 See [QUICKSTART](QUICKSTART.md), [EXAMPLES](EXAMPLES.md), and [LICENSE](LICENSE).
+
+## Docker test deployment
+
+Build the PWA and start its static web container from the repository root:
+
+```sh
+npm run build:app
+docker compose -p urban-gigaquark up --build -d
+```
+
+The service joins the existing external Docker network `accessup` with the alias `urban-gigaquark`. The existing Caddy proxy can route a dedicated path with:
+
+```caddyfile
+redir /urban-gigaquark /urban-gigaquark/ 308
+handle_path /urban-gigaquark/* {
+    reverse_proxy urban-gigaquark:80
+}
+```
+
+Rebuild and run the same Compose command after app changes. The service worker and its cache operate within the deployment path. If Cloudflare Rocket Loader is enabled on the test domain, exclude the PWA path so cached HTML can start its scripts offline.

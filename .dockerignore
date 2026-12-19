@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!app/
+!app/dist/
+!app/dist/**
+!deploy/
+!deploy/Caddyfile
