@@ -1,6 +1,6 @@
 # Enjoying Urban Gigaquark
 
-These TypeScript/Node examples demonstrate optional activities and safe returns after a break. UI/storage functions are application-provided. The package currently uses Node `Buffer` and `node:crypto`; browser compatibility is separate integration work.
+These TypeScript/Node examples demonstrate optional activities and safe returns after a break. UI/storage functions are application-provided. The React PWA in `app/` uses the same engine entry point.
 
 ## Optional time together
 

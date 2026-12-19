@@ -17,6 +17,12 @@ import { ENGINE_VERSION } from "./types.js";
 import { PetSpecies, PetLocation, PetMood, LifeStage, PetPersonality } from "./types.js";
 import { isRecord } from "./utils.js";
 
+const SAVE_FORMAT_VERSION = 1;
+
+function supportedVersion(version: unknown): boolean {
+  return version === undefined || version === SAVE_FORMAT_VERSION;
+}
+
 /**
  * Validates that a value is a valid enum member.
  */
@@ -183,8 +189,10 @@ export function normalizePet(
   pet: Pet,
   engineVersion: string = ENGINE_VERSION
 ): Pet {
+  const { saveFormatVersion, ...fields } = pet as Pet & { saveFormatVersion?: unknown };
+  if (!supportedVersion(saveFormatVersion)) throw new Error("Unsupported or invalid save format version");
   const normalized: Pet = {
-    ...pet,
+    ...fields,
     achievements: Array.isArray(pet.achievements) ? [...pet.achievements] : [],
     travelHistory: Array.isArray(pet.travelHistory)
       ? pet.travelHistory.map((entry) => ({ ...entry }))
@@ -205,6 +213,23 @@ export function normalizePet(
   return normalizeWellbeing(normalized);
 }
 
+function saveRecord(pet: Pet) {
+  return { ...normalizePet(pet), saveFormatVersion: SAVE_FORMAT_VERSION };
+}
+
+function readRecord(value: unknown): OperationResult<Pet> {
+  if (!isRecord(value)) return { success: false, error: "Invalid pet structure" };
+  const { saveFormatVersion, ...fields } = value;
+  if (!supportedVersion(saveFormatVersion)) {
+    return { success: false, error: "Unsupported or invalid save format version" };
+  }
+  if (!validatePetStructure(fields)) {
+    return { success: false, error: "Invalid pet structure: missing or invalid fields" };
+  }
+  // The legacy format has no version marker. Normalization upgrades its fields.
+  return { success: true, data: normalizePet(fields) };
+}
+
 /**
  * Serializes a pet to a JSON string.
  * @param pet - Pet object to serialize
@@ -212,7 +237,7 @@ export function normalizePet(
  * @returns JSON string representation of the pet
  */
 export function serializePet(pet: Pet, pretty: boolean = false): string {
-  return JSON.stringify(normalizePet(pet), null, pretty ? 2 : 0);
+  return JSON.stringify(saveRecord(pet), null, pretty ? 2 : 0);
 }
 
 /**
@@ -223,19 +248,7 @@ export function serializePet(pet: Pet, pretty: boolean = false): string {
  */
 export function deserializePet(json: string): OperationResult<Pet> {
   try {
-    const parsed = JSON.parse(json);
-
-    if (!validatePetStructure(parsed)) {
-      return {
-        success: false,
-        error: "Invalid pet structure: missing or invalid fields",
-      };
-    }
-
-    return {
-      success: true,
-      data: normalizePet(parsed as Pet),
-    };
+    return readRecord(JSON.parse(json));
   } catch (err) {
     return {
       success: false,
@@ -251,7 +264,7 @@ export function deserializePet(json: string): OperationResult<Pet> {
  */
 export function encodePet(pet: Pet): string {
   const json = serializePet(pet, false);
-  return Buffer.from(json, "utf-8").toString("base64");
+  return btoa(Array.from(new TextEncoder().encode(json), byte => String.fromCharCode(byte)).join(""));
 }
 
 /**
@@ -261,7 +274,8 @@ export function encodePet(pet: Pet): string {
  */
 export function decodePet(encoded: string): OperationResult<Pet> {
   try {
-    const json = Buffer.from(encoded, "base64").toString("utf-8");
+    const binary = atob(encoded.replace(/-/g, "+").replace(/_/g, "/"));
+    const json = new TextDecoder().decode(Uint8Array.from(binary, char => char.charCodeAt(0)));
     return deserializePet(json);
   } catch (err) {
     return {
@@ -331,7 +345,7 @@ export function clonePet(pet: Pet): Pet {
  * @returns JSON string representation
  */
 export function serializePetCollection(pets: Pet[], pretty: boolean = false): string {
-  return JSON.stringify(pets.map(pet => normalizePet(pet)), null, pretty ? 2 : 0);
+  return JSON.stringify(pets.map(saveRecord), null, pretty ? 2 : 0);
 }
 
 /**
@@ -350,19 +364,13 @@ export function deserializePetCollection(json: string): OperationResult<Pet[]> {
       };
     }
 
-    for (let i = 0; i < parsed.length; i++) {
-      if (!validatePetStructure(parsed[i])) {
-        return {
-          success: false,
-          error: `Invalid pet structure at index ${i}`,
-        };
-      }
+    const pets: Pet[] = [];
+    for (const [index, record] of parsed.entries()) {
+      const result = readRecord(record);
+      if (!result.data) return { success: false, error: `Pet at index ${index}: ${result.error}` };
+      pets.push(result.data);
     }
-
-    return {
-      success: true,
-      data: parsed.map((pet) => normalizePet(pet as Pet)),
-    };
+    return { success: true, data: pets };
   } catch (err) {
     return {
       success: false,

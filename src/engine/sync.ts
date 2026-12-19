@@ -2,7 +2,9 @@
  * Synchronization utilities for cross-server pet syncing.
  */
 
-import * as crypto from "node:crypto";
+import { hmac } from "@noble/hashes/hmac.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 
 import type {
   Pet,
@@ -158,7 +160,7 @@ function canonicalCoreData(pet: Pet): Record<string, unknown> {
  */
 export function generatePetSignature(pet: Pet, secret: string): string {
   const payload = stableStringify(canonicalCoreData(pet));
-  return crypto.createHmac("sha256", secret).update(payload).digest("hex");
+  return bytesToHex(hmac(sha256, utf8ToBytes(secret), utf8ToBytes(payload)));
 }
 
 /**
@@ -189,9 +191,13 @@ export function verifyPetSignature(pet: Pet, secret: string): boolean {
   }
 
   try {
-    const expectedBuf = Buffer.from(expected, "hex");
-    const actualBuf = Buffer.from(pet.signature, "hex");
-    return crypto.timingSafeEqual(expectedBuf, actualBuf);
+    const expectedBuf = hexToBytes(expected);
+    const actualBuf = hexToBytes(pet.signature);
+    let difference = 0;
+    for (let i = 0; i < expectedBuf.length; i++) {
+      difference |= expectedBuf[i]! ^ actualBuf[i]!;
+    }
+    return difference === 0;
   } catch {
     return false;
   }

@@ -32,7 +32,42 @@ console.log(buddy.mood); // neutral
 console.log(buddy.health); // 100, always
 ```
 
-The repository currently provides the reusable engine and command-line demonstrations. The browser/PWA and collection UI are future integrations; see [TODO](TODO.md).
+## Play in the browser
+
+Use Node 22.12 or newer and the pinned pnpm 10.28 toolchain. From the repository root:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open the local URL, choose one of the five species, and name your companion. The React app saves each visit and activity on this browser. Use the production preview to try offline play:
+
+```sh
+pnpm build:app
+pnpm preview
+```
+
+Serve the contents of `app/dist/` from a stable HTTPS origin for phone installation. Open the app online once to cache the shell, icons and sprites. Once installed, close and reopen it in airplane mode and try an activity. A waiting worker activates after the previous app windows close. Browser data belongs to the origin and browser profile; clearing site storage removes the local pet.
+
+### Local persistence and recovery
+
+IndexedDB database `urban-gigaquark` stores JSON strings in `pets`, keyed by pet ID. The `settings` entry `activePetId` selects the companion. Adoption commits the pet and selection together. On open, foreground return and care actions, the controller reads the latest committed record, catches up once, and commits the updated pet in the same transaction. Concurrent tabs serialize their writes. Clock rollback retains the saved timestamp.
+
+If storage access fails, restore access and use **Retry save access**. For a malformed or newer save, preserve the original JSON from the browser's IndexedDB inspector before repair. A newer save requires a reader that supports its version. The app reports the error and leaves the record in place.
+
+### Placeholder sprites
+
+The app resolves `app/src/sprites/<species>-<stage>.png` through `app/src/sprites.ts`. Each of the 30 combinations uses a transparent pixel sprite and shared CSS animations. Reduced motion displays a still frame. Replace individual PNGs to update the artwork. To regenerate the original placeholders, meadow and install icons, run `python app/tools/placeholders.py`.
+
+### Browser verification
+
+```sh
+pnpm exec playwright install chromium firefox webkit
+pnpm test:browser
+```
+
+The suite exercises a production build in desktop Chromium, Firefox and WebKit, plus Android and iPhone viewport profiles. Device installation is a separate release check: install the HTTPS build from a physical iPhone and Android browser, adopt a pet, quit, relaunch offline, perform an activity and verify it survives another launch.
 
 ## Comfortable simulation
 
@@ -67,6 +102,8 @@ const updatedJson = serializePet(result.data); // persist the catch-up timestamp
 
 `deserializePet`, `decodePet`, and their collection equivalents validate saves and return failures for malformed fields, invalid timestamps, nonfinite/out-of-range numeric data, or invalid revisions. Legacy numeric stats in 0–49 are valid input and are upgraded to 50. `serializePet`, `encodePet`, `clonePet`, `normalizePet`, and sync outputs also apply comfortable state rules.
 
+Each serialized pet includes `saveFormatVersion: 1` beside its existing fields. Collections remain arrays of such records. Readers validate and normalize unversioned records, then write v1 on the next save. Unknown and malformed versions produce an error. Save-format, engine and database versions are independent.
+
 ### Compatibility with earlier saves and integrations
 
 Old pets marked dead, sick, sad, or angry become healthy and playable on load/import, even with a future timestamp. Identity, age, stage, XP, action counts, and travel history are retained. Obsolete `never_sick` achievements and `extended.hasEverBeenSick` tracking are removed; other achievements and extension data remain. No new pet is required.
@@ -96,11 +133,11 @@ function scan(encoded: string): void {
 
 Higher revisions win; lower revisions are ignored. Equal identical revisions retain the stored pet. Equal divergent revisions select a primary by highest XP, then age, then most recent timestamp; exact ties favor the local argument. Comfort rules are applied before and after synchronization. Other core fields come from that primary; progression counters use maxima, achievements use a union, travel entries are deduplicated, and extension namespaces merge one object level with primary keys winning. A direct conflict merge increments the revision, sets source to `merge`, and clears the signature. Import records an arrival before a conflict merge and may therefore affect its timestamp tie-break; accepted transfers also increment revisions. Merge/import against a different stored ID throws.
 
-This policy is not a commutative CRDT: exact ties depend on argument order, counters are not added, nested extension conflicts can lose secondary values, and local gameplay actions do not themselves increment sync revisions. Revision ordering describes transfers, not every offline action. A higher revision can supersede divergent local activity progress, but cannot reintroduce illness, death, or an unhappy mood. Signatures are verified when a secret is supplied and a signature is present; they are not a requirement for import. Save-format migrations and storage adapters remain separate work.
+This policy is not a commutative CRDT: exact ties depend on argument order, counters are not added, nested extension conflicts can lose secondary values, and local gameplay actions do not themselves increment sync revisions. Revision ordering describes transfers, not every offline action. A higher revision can supersede divergent local activity progress, but cannot reintroduce illness, death, or an unhappy mood. Signatures are verified when a secret is supplied and a signature is present; they are not a requirement for import. The browser app uses IndexedDB for local saves.
 
 ## Integration boundaries
 
-The engine stores no files, opens no notification channels, and renders no UI. Examples use Node.js. The package currently uses `Buffer` and `node:crypto`; browser/runtime portability requires separate integration work. Future interfaces should use welcoming language, neutral baseline indicators, accessible controls, and opt-in celebrations. They should never label baseline stats as emergencies or ask players to return to prevent harm.
+The public engine entry works in Node and browser bundles. UTF-8 Base64 and synchronous HMAC-SHA256 preserve existing transfers. The React app owns browser storage, rendering and service worker registration.
 
 ## Development
 
