@@ -32,6 +32,7 @@ test("wire version belongs to each record and legacy UTF-8 transfers upgrade onc
     );
     assert.equal(engine.loadAndTick(record).success, false);
     assert.throws(() => engine.serializePet(JSON.parse(record)), /version/);
+    assert.throws(() => engine.clonePet(JSON.parse(record)), /version/);
   }
 });
 

@@ -28,3 +28,19 @@ test("controller uses the supplied clock for adoption, catch-up and rollback", a
   expect(fed!.ageMinutes).toBe(1440);
   expect(fed!.timesFed).toBe(1);
 });
+test("sleep commands remain explicit after catch-up and repeated requests", async () => {
+  const start = () => new Date("2026-12-01T00:00:00Z");
+  const later = () => new Date("2026-12-02T00:00:00Z");
+  let saved: string | undefined;
+  const repo: Repository = {
+    async update(change) {
+      const pet = change(saved);
+      if (pet) saved = serializePet(pet);
+      return pet;
+    },
+  };
+  await visit(repo, { adopt: { name: "Clover", species: PetSpecies.Cat } }, start);
+  expect((await visit(repo, { activity: "Rest", sleeping: true }, start))!.isSleeping).toBe(true);
+  expect((await visit(repo, { activity: "Rest", sleeping: true }, start))!.isSleeping).toBe(true);
+  expect((await visit(repo, { activity: "Rest", sleeping: false }, later))!.isSleeping).toBe(false);
+});

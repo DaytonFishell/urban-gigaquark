@@ -211,9 +211,7 @@ test("every species and stage has an offline-ready sprite and a static alternati
       await page.reload();
       await expect(page.getByRole("heading", { name: pet.name })).toBeVisible();
       const image = page.locator(".portrait");
-      expect(
-        await image.evaluate((img: HTMLImageElement) => img.naturalWidth),
-      ).toBe(32);
+      await expect(image).toHaveJSProperty("naturalWidth", 32);
       await expect(image).toHaveCSS("animation-name", "none");
     }
   }
@@ -250,4 +248,31 @@ test("adoption and care work with a keyboard and the controls fit the viewport",
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("care queued behind refresh commits and automatic achievements are announced", async ({ page }) => {
+  await adopt(page);
+  await page.getByRole("button", { name: "Feed", exact: true }).evaluate((button) => {
+    window.dispatchEvent(new Event("focus"));
+    (button as HTMLButtonElement).click();
+  });
+  await expect.poll(async () => JSON.parse(await record(page)).timesFed).toBe(1);
+  await expect(page.getByRole("button", { name: "Feed", exact: true })).toBeEnabled();
+  const saved = JSON.parse(await record(page));
+  await record(page, JSON.stringify({
+    ...saved,
+    lifeStage: LifeStage.Adult,
+    ageMinutes: 10000,
+    experience: 499,
+    lastUpdated: new Date().toISOString(),
+  }));
+  await page.reload();
+  await expect(page.locator(".placard")).toContainText("Adult");
+  const before = JSON.parse(await record(page));
+  await record(page, JSON.stringify({
+    ...before,
+    lastUpdated: new Date(Date.now() - 120 * 60000).toISOString(),
+  }));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("status")).toContainText("New keepsake · xp 500");
 });

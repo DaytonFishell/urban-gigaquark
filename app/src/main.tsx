@@ -53,49 +53,54 @@ function App() {
   const [notice, setNotice] = useState("");
   const [motion, setMotion] = useState("");
   const lastPet = useRef<Pet | null>(null);
-  const busy = useRef(false);
+  const queue = useRef<Promise<void> | null>(null);
   const timeout = useRef<number>(0);
 
   const update = useCallback(async (command?: Command) => {
-    if (busy.current) return;
-    busy.current = true;
+    if (!command && queue.current) return;
     setPending(true);
-    try {
-      const next = await visit(store, command);
-      const previous = lastPet.current;
-      lastPet.current = next;
-      setPet(next);
-      setError("");
-      if (next) {
-        const grew = previous && previous.lifeStage !== next.lifeStage;
-        const newBadge = next.achievements.find(
-          (a) => previous && !previous.achievements.includes(a),
-        );
-        const action =
-          command && "activity" in command ? command.activity : undefined;
-        if (grew || action || command) {
-          setNotice(
-            grew
-              ? next.name + " reached the " + next.lifeStage + " stage."
-              : newBadge
-                ? "New keepsake · " + newBadge.replaceAll("_", " ")
-                : action
-                  ? action + " saved."
-                  : "Welcome home, " + next.name + ".",
+    const run = async () => {
+      try {
+        const next = await visit(store, command);
+        const previous = lastPet.current;
+        lastPet.current = next;
+        setPet(next);
+        setError("");
+        if (next) {
+          const grew = previous && previous.lifeStage !== next.lifeStage;
+          const newBadge = next.achievements.find(
+            (a) => previous && !previous.achievements.includes(a),
           );
-          setMotion(grew ? "grow" : action ? activityMotion[action] : "idle");
-          window.clearTimeout(timeout.current);
-          timeout.current = window.setTimeout(() => setMotion(""), 850);
+          const action =
+            command && "activity" in command ? command.activity : undefined;
+          if (grew || newBadge || action || command) {
+            setNotice(
+              grew
+                ? next.name + " reached the " + next.lifeStage + " stage."
+                : newBadge
+                  ? "New keepsake · " + newBadge.replaceAll("_", " ")
+                  : action
+                    ? action + " saved."
+                    : "Welcome home, " + next.name + ".",
+            );
+            setMotion(grew ? "grow" : action ? activityMotion[action] : "idle");
+            window.clearTimeout(timeout.current);
+            timeout.current = window.setTimeout(() => setMotion(""), 850);
+          }
         }
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "The save could not be opened.",
+        );
       }
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "The save could not be opened.",
-      );
-    } finally {
-      busy.current = false;
+    };
+    const operation = (queue.current ?? Promise.resolve()).then(run);
+    queue.current = operation;
+    await operation;
+    if (queue.current === operation) {
+      queue.current = null;
       setPending(false);
     }
   }, []);
@@ -184,7 +189,13 @@ function App() {
                   <button
                     key={a}
                     disabled={pending}
-                    onClick={() => void update({ activity: a })}
+                    onClick={() =>
+                      void update(
+                        a === "Rest"
+                          ? { activity: a, sleeping: !pet.isSleeping }
+                          : { activity: a },
+                      )
+                    }
                   >
                     {a === "Rest" && pet.isSleeping ? "Wake" : a}
                   </button>
@@ -192,7 +203,7 @@ function App() {
               </div>
               <h2>Activities</h2>
               <div className="actions">
-                {(Object.keys(activities) as Activity[])
+                {(Object.keys(activities) as (keyof typeof activities)[])
                   .filter((a) => !care.includes(a))
                   .map((a) => (
                     <button

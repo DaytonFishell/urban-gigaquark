@@ -292,6 +292,8 @@ export function decodePet(encoded: string): OperationResult<Pet> {
  * @returns A new Pet object with the same values
  */
 export function clonePet(pet: Pet): Pet {
+  const { saveFormatVersion } = pet as Pet & { saveFormatVersion?: unknown };
+  if (!supportedVersion(saveFormatVersion)) throw new Error("Unsupported or invalid save format version");
   const cloned: Pet = {
     id: pet.id,
     name: pet.name,
